@@ -11,6 +11,32 @@ _ppc = np.array([281.220844, 0.0000470684, 0.0000339, 0.000000070])
 
 _coefs = np.vstack((_sc, _hc, _pc, _npc, _ppc))
 
+_DATEN = 693595.5  # Python epoch is 366 days later than Matlab's
+
+
+def _astron_core(xp, jd, coefs):
+    """Ephemeris arguments tau, s, h, p, np, pp (cycles); shape (6, nt)."""
+    jd = xp.atleast_1d(jd).ravel()
+    d = jd - _DATEN
+    D = d / 10000
+    args = xp.vstack((xp.ones(jd.shape), d, D * D, D**3))
+    astro = xp.fmod((coefs @ args) / 360, 1)
+    tau = jd % 1 + astro[1, :] - astro[0, :]
+    return xp.vstack((tau, astro))
+
+
+def _astron_der_core(xp, jd, coefs):
+    """Time derivatives of :func:`_astron_core` rows (cycles/day); shape (6, nt)."""
+    jd = xp.atleast_1d(jd).ravel()
+    d = jd - _DATEN
+    D = d / 10000
+    dargs = xp.vstack(
+        (xp.zeros(jd.shape), xp.ones(jd.shape), 2.0e-4 * D, 3.0e-4 * D * D),
+    )
+    ader = coefs @ dargs / 360.0
+    dtau = 1.0 + ader[1, :] - ader[0, :]
+    return xp.vstack((dtau, ader))
+
 
 def ut_astron(jd):
     """
@@ -55,34 +81,8 @@ def ut_astron(jd):
     """
 
     jd = np.atleast_1d(jd).flatten()
-
-    # Shift epoch to 1899-12-31 at noon:
-    # daten = 693961.500000000  Matlab datenum version
-
-    daten = 693595.5  # Python epoch is 366 days later than Matlab's
-
-    d = jd - daten
-    D = d / 10000
-
-    args = np.vstack((np.ones(jd.shape), d, D * D, D**3))
-
-    astro = np.fmod((np.dot(_coefs, args) / 360), 1)
-
-    # lunar time: fractional part of solar day
-    #             plus hour angle to longitude of sun
-    #             minus longitude of moon
-    tau = jd % 1 + astro[1, :] - astro[0, :]
-    astro = np.vstack((tau, astro))
-
-    # derivatives (polynomial)
-    dargs = np.vstack(
-        (np.zeros(jd.shape), np.ones(jd.shape), 2.0e-4 * D, 3.0e-4 * D * D),
-    )
-
-    ader = np.dot(_coefs, dargs) / 360.0
-    dtau = 1.0 + ader[1, :] - ader[0, :]
-    ader = np.vstack((dtau, ader))
-
+    astro = _astron_core(np, jd, _coefs)
+    ader = _astron_der_core(np, jd, _coefs)
     return astro, ader
 
 
@@ -141,3 +141,8 @@ B. Beardsley  12/29/98, 1/11/98
 R. Pawlowicz  9/1/01
 Version 1.0
 """
+
+
+def astron(jd):
+    """Public wrapper for :func:`ut_astron` (t_astron / UTide parity)."""
+    return ut_astron(jd)

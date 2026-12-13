@@ -8,8 +8,11 @@ prune docs
 prune tests
 prune notebooks
 prune *.egg-info
+recursive-exclude * __pycache__
 
 global-exclude *.mat
+global-exclude *.pyc
+global-exclude *.pyo
 
 exclude *.yaml
 exclude .gitignore

@@ -1,8 +1,10 @@
 """CPU tests for solve_many (no GPU required)."""
 
 import numpy as np
+import pytest
 
 from utide import reconstruct, reconstruct_many, solve, solve_many
+from utide._backend import gpu_available
 
 EPOCH = "2000-01-01"
 CONSTIT = ["M2", "S2", "N2", "K1", "O1", "P1", "Q1", "M4"]
@@ -105,6 +107,21 @@ def test_solve_many_cpu_gappy():
     assert np.all(np.isnan(om2.A[:, 0]))
 
 
+def test_solve_many_gappy_modes_match():
+    rng = np.random.default_rng(5)
+    t, u = _series(nt=24 * 30)
+    X = np.column_stack([(0.5 + 0.3 * i) * u for i in range(3)])
+    X = X + 0.05 * rng.standard_normal(X.shape)
+    for s in range(3):
+        X[rng.choice(len(t), len(t) // 5, replace=False), s] = np.nan
+    kw = dict(lat=45, constit=CONSTIT, gpu=False, epoch=EPOCH, verbose=False)
+    grouped = solve_many(t, X, gappy="group", **kw)
+    ne = solve_many(t, X, gappy="ne", **kw)
+    auto = solve_many(t, X, gappy="auto", **kw)
+    assert np.allclose(grouped.A, ne.A, rtol=1e-5, atol=1e-8, equal_nan=True)
+    assert np.allclose(grouped.A, auto.A, rtol=1e-5, atol=1e-8, equal_nan=True)
+
+
 def test_reconstruct_many_matches_reconstruct():
     t, u = _series()
     X = np.column_stack([u, 0.7 * u, 1.3 * u])
@@ -164,6 +181,91 @@ def test_solve_many_per_station_lat():
         assert np.allclose(c["A"], om.A[order, s], rtol=1e-8, atol=1e-10)
 
 
+def test_solve_many_linear_ci_matches_solve():
+    t, u = _series()
+    X = u[:, np.newaxis]
+    om = solve_many(
+        t,
+        X,
+        lat=45,
+        constit=CONSTIT,
+        gpu=False,
+        epoch=EPOCH,
+        verbose=False,
+        conf_int="linear",
+    )
+    c = solve(
+        t,
+        u,
+        lat=45,
+        constit=CONSTIT,
+        method="ols",
+        conf_int="linear",
+        epoch=EPOCH,
+        verbose=False,
+    )
+    order = [list(om.name).index(n) for n in c.name]
+    np.testing.assert_allclose(om.A_ci[order, 0], c.A_ci, rtol=1e-4, atol=1e-8, equal_nan=True)
+    np.testing.assert_allclose(om.g_ci[order, 0], c.g_ci, rtol=1e-4, atol=1e-6, equal_nan=True)
+
+
+def test_solve_many_linear_ci_white_matches_solve():
+    t, u = _series()
+    X = u[:, np.newaxis]
+    om = solve_many(
+        t,
+        X,
+        lat=45,
+        constit=CONSTIT,
+        gpu=False,
+        epoch=EPOCH,
+        verbose=False,
+        conf_int="linear",
+        white=True,
+    )
+    c = solve(
+        t,
+        u,
+        lat=45,
+        constit=CONSTIT,
+        method="ols",
+        conf_int="linear",
+        epoch=EPOCH,
+        verbose=False,
+        white=True,
+    )
+    order = [list(om.name).index(n) for n in c.name]
+    np.testing.assert_allclose(om.A_ci[order, 0], c.A_ci, rtol=1e-4, atol=1e-8, equal_nan=True)
+    np.testing.assert_allclose(om.g_ci[order, 0], c.g_ci, rtol=1e-4, atol=1e-6, equal_nan=True)
+
+
+def test_solve_many_conf_int_default_unchanged():
+    t, u = _series()
+    X = np.column_stack([u, 0.8 * u])
+    base = solve_many(
+        t,
+        X,
+        lat=45,
+        constit=CONSTIT,
+        gpu=False,
+        epoch=EPOCH,
+        verbose=False,
+    )
+    assert "A_ci" not in base
+    om = solve_many(
+        t,
+        X,
+        lat=45,
+        constit=CONSTIT,
+        gpu=False,
+        epoch=EPOCH,
+        verbose=False,
+        conf_int="none",
+    )
+    assert "A_ci" not in om
+    np.testing.assert_allclose(base.A, om.A)
+
+
 def test_solve_many_2d():
     t, u = _series()
     v = 0.5 * np.roll(u, 13)
@@ -192,3 +294,94 @@ def test_solve_many_2d():
     )
     order = [list(om.name).index(n) for n in c["name"]]
     assert np.allclose(c["Lsmaj"], om.Lsmaj[order, 0], rtol=1e-5, atol=1e-8)
+
+
+def test_solve_many_robust_matches_solve():
+    t, u = _series(nt=24 * 40)
+    noisy = u.copy()
+    noisy[:8] = 12.0
+    noisy[-8:] = -12.0
+    X = np.column_stack([noisy, 0.8 * noisy])
+    kw = {
+        "lat": 45,
+        "constit": ["M2", "S2", "K1", "O1"],
+        "epoch": EPOCH,
+        "verbose": False,
+        "method": "robust",
+        "conf_int": "none",
+        "trend": False,
+        "nodal": False,
+        "phase": "raw",
+    }
+    om = solve_many(t, X, gpu=False, **kw)
+    c = solve(t, X[:, 0], gpu=False, **kw)
+    order = [list(om.name).index(n) for n in c["name"]]
+    assert np.allclose(c["A"], om.A[order, 0], rtol=1e-5, atol=1e-7)
+    assert om.weights.shape == X.shape
+    assert om.weights[:8, 0].mean() < 0.2
+
+
+def test_solve_many_robust_linear_ci_finite():
+    t, u = _series(nt=24 * 21)
+    X = np.column_stack([u, 1.1 * u])
+    om = solve_many(
+        t,
+        X,
+        lat=45,
+        constit=["M2", "S2", "K1"],
+        gpu=False,
+        epoch=EPOCH,
+        verbose=False,
+        method="robust",
+        conf_int="linear",
+    )
+    assert np.isfinite(om.A_ci).all()
+    assert om.A_ci.shape == om.A.shape
+
+
+def test_solve_many_order_constit_frequency():
+    t, u = _series(nt=24 * 21)
+    X = np.column_stack([u, 0.9 * u])
+    kw = {
+        "lat": 45,
+        "constit": ["S2", "M2", "O1", "K1"],
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+        "conf_int": "none",
+    }
+    om_f = solve_many(t, X, order_constit="frequency", **kw)
+    assert list(om_f.name) == list(np.asarray(om_f.name)[np.argsort(om_f.frq)])
+    om_named = solve_many(t, X, order_constit=["M2", "S2", "K1", "O1"], **kw)
+    assert list(om_named.name) == ["M2", "S2", "K1", "O1"]
+    om_pe = solve_many(t, X, order_constit="PE", **kw)
+    c = solve(
+        t,
+        X[:, 0],
+        lat=45,
+        constit=kw["constit"],
+        epoch=EPOCH,
+        verbose=False,
+        conf_int="none",
+        order_constit="PE",
+    )
+    order = [list(om_pe.name).index(n) for n in c["name"]]
+    assert np.allclose(c["A"], om_pe.A[order, 0], rtol=1e-5, atol=1e-8)
+
+
+@pytest.mark.skipif(not gpu_available(), reason="CuPy/CUDA not available")
+def test_solve_many_gpu_linear_ci_matches_cpu():
+    t, u = _series(nt=24 * 16)
+    X = np.column_stack([u, 0.8 * u])
+    kw = dict(
+        lat=45,
+        constit=CONSTIT,
+        epoch=EPOCH,
+        verbose=False,
+        conf_int="linear",
+    )
+    cpu = solve_many(t, X, gpu=False, **kw)
+    gpu = solve_many(t, X, gpu=True, **kw)
+    order = [list(gpu.name).index(n) for n in cpu.name]
+    np.testing.assert_allclose(cpu.A_ci, gpu.A_ci[order], rtol=1e-5, atol=1e-8)
+    np.testing.assert_allclose(cpu.g_ci, gpu.g_ci[order], rtol=1e-5, atol=1e-6)

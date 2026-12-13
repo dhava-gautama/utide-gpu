@@ -6,8 +6,59 @@ from ._ut_constants import constit_index_dict, ut_constants
 from .harmonics import linearized_freqs
 from .utilities import Bunch
 
+_CNSTITSEL_CACHE = OrderedDict()
+_CNSTITSEL_CACHE_MAX = 64
 
-def ut_cnstitsel(tref, minres, incnstit, infer):
+
+def _cnstitsel_cache_key(tref, minres, incnstit, infer, shallow):
+    tref_f = float(tref)
+    if incnstit == "auto":
+        constit_k = ("auto", float(minres))
+    else:
+        constit_k = ("list", tuple(str(n) for n in incnstit))
+    if infer is None:
+        infer_k = None
+    else:
+        infer_k = (
+            tuple(infer.inferred_names),
+            tuple(infer.reference_names),
+            tuple(np.asarray(infer.amp_ratios, dtype=float).ravel()),
+            tuple(np.asarray(infer.phase_offsets, dtype=float).ravel()),
+            bool(getattr(infer, "approximate", False)),
+        )
+    return (tref_f, constit_k, infer_k, shallow)
+
+
+def _clone_coef(coef):
+    """Shallow-safe coef for solve (reorder mutates name/frq/lind)."""
+    out = Bunch()
+    out.name = np.array(coef.name, copy=True)
+    out.nR = coef.nR
+    out.nNR = coef.nNR
+    out.nI = coef.nI
+    out.aux = Bunch(
+        frq=np.array(coef.aux.frq, copy=True),
+        lind=np.array(coef.aux.lind, copy=True),
+        reftime=coef.aux.reftime,
+    )
+    return out
+
+
+def _append_shallow_constituents(lind, shallow):
+    """Append shallow/overtide indices not already in *lind* (dedupe, preserve order)."""
+    if not shallow:
+        return lind
+    out = list(lind)
+    seen = set(out)
+    for name in shallow:
+        idx = constit_index_dict[name]
+        if idx not in seen:
+            out.append(idx)
+            seen.add(idx)
+    return out
+
+
+def ut_cnstitsel(tref, minres, incnstit, infer, shallow=None):
     """
     Select constituents and organize constituent data.
 
@@ -16,6 +67,7 @@ def ut_cnstitsel(tref, minres, incnstit, infer):
       minres = freq separation (cph) used in decision tree
       incnstit = 'cnstit' input to ut_solv
       infer = 'opt.infer' input to ut_solv
+      shallow = optional sequence of constituent names appended after NR selection
     outputs
       cnstit.NR.name = list of 4-char names of NR constits
       cnstit.NR.frq = frequencies (cph) of NR constits
@@ -33,19 +85,28 @@ def ut_cnstitsel(tref, minres, incnstit, infer):
 
     const = ut_constants.const
 
+    key = _cnstitsel_cache_key(tref, minres, incnstit, infer, shallow)
+    hit = _CNSTITSEL_CACHE.get(key)
+    if hit is not None:
+        _CNSTITSEL_CACHE.move_to_end(key)
+        cnstit, coef = hit
+        return cnstit, _clone_coef(coef)
+
     cnstit = Bunch()
     coef = Bunch()
 
-    freqs = linearized_freqs(tref)
+    freqs = linearized_freqs(tref, copy=False)
 
     # cnstit.NR
     cnstit["NR"] = Bunch()
 
     # if incnstit.lower() == 'auto':
     if incnstit == "auto":
-        cnstit.NR.lind = np.where(const.df >= minres)[0]
+        cnstit.NR.lind = list(np.where(const.df >= minres)[0])
     else:
         cnstit.NR.lind = [constit_index_dict[n] for n in incnstit]
+
+    cnstit.NR.lind = _append_shallow_constituents(cnstit.NR.lind, shallow)
 
     # Remove from NR any R and I constituents.
     if infer is not None:
@@ -77,8 +138,7 @@ def ut_cnstitsel(tref, minres, incnstit, infer):
             refstruct.I = Bunch(Rp=[], Rm=[], name=[], lind=[], frq=[])  # noqa
             for lk, ilk in enumerate(ind):
                 refstruct.I.Rp.append(
-                    infer.amp_ratios[ilk]
-                    * np.exp(1j * infer.phase_offsets[ilk] * np.pi / 180),
+                    infer.amp_ratios[ilk] * np.exp(1j * infer.phase_offsets[ilk] * np.pi / 180),
                 )
                 if len(infer.amp_ratios) > nI:
                     refstruct.I.Rm.append(
@@ -123,4 +183,9 @@ def ut_cnstitsel(tref, minres, incnstit, infer):
     coef.nNR = nNR
     coef.nI = nI
 
-    return cnstit, coef
+    _CNSTITSEL_CACHE[key] = (cnstit, coef)
+    _CNSTITSEL_CACHE.move_to_end(key)
+    while len(_CNSTITSEL_CACHE) > _CNSTITSEL_CACHE_MAX:
+        _CNSTITSEL_CACHE.popitem(last=False)
+
+    return cnstit, _clone_coef(coef)

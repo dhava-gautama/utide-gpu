@@ -31,21 +31,21 @@ This fork provides the full upstream UTide API **plus** the optional GPU
 backend and `solve_many`, and installs as the `utide` package. Install it from
 source:
 
-``` shell
+```shell
 pip install git+https://github.com/dhava-gautama/utide-gpu.git
 ```
 
 For the GPU features, also install CuPy for your CUDA version. This is
 optional\--without it everything runs on the CPU exactly as upstream:
 
-``` shell
+```shell
 pip install cupy-cuda12x      # or cupy-cuda11x, etc., to match your CUDA
 ```
 
 The upstream, CPU-only package is on PyPI and conda-forge if you do not need
 the GPU additions:
 
-``` shell
+```shell
 pip install utide
 # or
 conda install utide --channel conda-forge
@@ -101,27 +101,31 @@ out = solve_many(t, X, lat=45, gpu=True, gpu_precision="single")
 Highlights:
 
 - `solve(..., gpu=True)` accelerates harmonic-basis construction (the dominant
-  cost) and the least-squares solve, with automatic CPU fallback for the option
-  combinations not yet supported on the GPU. Robust fitting
-  (`method="robust"`) also runs on the device.
+  cost) and the least-squares solve. If a requested option combination has no
+  GPU basis, a `UserWarning` from `warn_gpu_fallback` is emitted and NumPy is
+  used (not silent). Robust fitting (`method="robust"`) also runs on the
+  device when GPU is available.
 - `solve_many` fits many series with a shared time base in one solve\--far
   faster than looping `solve`\--and handles per-series gaps and streams large
-  batches within available GPU memory.
+  batches within available GPU memory. With `gpu=True` and no CuPy/CUDA it
+  raises `RuntimeError` (no silent CPU fallback).
 - `reconstruct(..., gpu=True)` predicts the tide on the GPU, and
   `reconstruct_many` predicts a whole `solve_many` result (a field of series)
-  in one batched call.
+  in one batched call. `reconstruct_many(..., gpu=True)` likewise raises
+  `RuntimeError` without CuPy/CUDA.
 - `gpu_precision="single"` runs the basis and solve in float32 for a large
   speedup where the GPU's double-precision throughput is limited, at reduced
   numerical precision (intended for screening, not final-precision work).
 
-Requires CuPy with a working CUDA device, e.g. `pip install cupy-cuda12x`. If
-CuPy is not installed, importing and using UTide on the CPU is unaffected.
+Requires CuPy with a working CUDA device, e.g. `pip install cupy-cuda12x`.
+Importing and using UTide with `gpu=False` (the default for `solve` /
+`reconstruct`) is unaffected when CuPy is missing.
 
 # Performance
 
 ![Benchmark: solve() time vs record length, and solve_many time vs number of series](examples/benchmark_scaling.png)
 
-*Synthetic benchmark on an RTX 4060 (WSL2). Left: single-series `solve()` —
+_Synthetic benchmark on an RTX 4060 (WSL2). Left: single-series `solve()` —
 the harmonic-basis build dominates and grows with record length, so the GPU
 advantage rises from ~1x at 1 year to **46x at 126 years** (150 s CPU vs
 3.2 s GPU). Right: batched `solve_many` on 1-year hourly records — the
@@ -130,7 +134,7 @@ per-series loop grows linearly while the GPU holds near-constant time
 fields larger than GPU memory stream through in chunks: **20,000 series
 (2.8 GB of data) fit in 14.3 s**. Reproduce with
 [`examples/benchmark_scaling.py`](examples/benchmark_scaling.py) — fully
-synthetic, runs anywhere.*
+synthetic, runs anywhere._
 
 # Use cases
 
@@ -141,7 +145,7 @@ harmonic model once and solves every series in a single batched call.
 
 ![M2 amplitude and tidal form factor at 39 NOAA tide gauges from one solve_many call](examples/noaa_tides.png)
 
-*One `solve_many` call recovers the constituents at all 39 NOAA stations (one
+_One `solve_many` call recovers the constituents at all 39 NOAA stations (one
 year of real hourly data, [public domain](https://tidesandcurrents.noaa.gov)) —
 matching the per-station fit to round-off and reproducing the known
 oceanography: the largest M2 in Cook Inlet and the Bay of Fundy, and a diurnal
@@ -149,7 +153,7 @@ Gulf of Mexico (high form factor, right). Notebook:
 [`notebooks/gpu_batch_real_example.ipynb`](notebooks/gpu_batch_real_example.ipynb).
 The same call scales to thousands of model-grid cells — a synthetic 64×64 grid
 runs ~240× faster than looping `solve`
-([`notebooks/gpu_batch_example.ipynb`](notebooks/gpu_batch_example.ipynb)).*
+([`notebooks/gpu_batch_example.ipynb`](notebooks/gpu_batch_example.ipynb))._
 
 **Where it shines**
 
@@ -201,7 +205,7 @@ maps = tidal_characteristics_many(t, X)  # a field (n_times, n_series) -> arrays
 `tidal_form_factor(coef)` returns the `(K1+O1)/(M2+S2)` form factor and the
 diurnal/semidiurnal classification from a `solve` or `solve_many` result.
 
-This pairs naturally with `solve_many`: constituent maps *and* datum maps over
+This pairs naturally with `solve_many`: constituent maps _and_ datum maps over
 the same grid. The datum set follows DHI's
 [tide_analytics](https://github.com/DHI/tide_analytics); this is an independent
 NumPy/SciPy implementation.
@@ -222,9 +226,9 @@ NumPy/SciPy implementation.
 
 ![Prediction vs observations (top) and tidal datums (bottom) for a real tide-gauge record](examples/real_station.png)
 
-*UTide on a real one-year hourly record: the fitted tide predicts the
+_UTide on a real one-year hourly record: the fitted tide predicts the
 observations (M2 ≈ 0.37 m dominant, 79% of variance explained), and the high/low
-waters give the datums (MHW, MLW, MTR).*
+waters give the datums (MHW, MLW, MTR)._
 
 ## Satellite altimetry
 
@@ -237,7 +241,7 @@ keeps the whole field in one batched solve:
 
 ![UTide harmonic analysis of Sentinel-6a / Jason-3n along-track altimetry over the Sunda Strait](examples/altimetry_utide_demo.png)
 
-*One `solve_many` call fits 12 constituents at 373 along-track locations
+_One `solve_many` call fits 12 constituents at 373 along-track locations
 (Sentinel-6a + Jason-3n, 1 Hz, Dec 2022 – Mar 2026) in a fraction of a second on
 an RTX 4060. The signal is `sla_unfiltered + ocean_tide` — the main tide
 correction undone so the tide is back in the observable. The recovered M2 field
@@ -246,7 +250,7 @@ strait, 50+ cm on the Indian-Ocean shelf) and agrees with the FES-based DUACS
 tide model fitted the same way (M2 r = 0.976, rmsd 2.9 cm over 371 points).
 Reproduce with [`examples/altimetry_sunda.py`](examples/altimetry_sunda.py) —
 it downloads the data with the free `copernicusmarine` CLI and runs on CPU or
-GPU.*
+GPU._
 
 ## HF-radar surface currents
 
@@ -258,13 +262,13 @@ result:
 
 ![UTide 2-D tidal analysis of a WERA HF-radar surface-current field in the Sunda Strait](examples/wera_ellipses_demo.png)
 
-*The authors' WERA product: 6,566 grid cells x 9 constituents, 131 days of
+_The authors' WERA product: 6,566 grid cells x 9 constituents, 131 days of
 half-hourly data (Nov 2025 – Mar 2026) — 1.9 s on an RTX 4060 vs 8.7 s CPU.
 K1 is the dominant constituent in this record (Java-Sea diurnal regime); the
 harmonic fit explains up to 73% of the current variance at well-resolved
 cells. Reproduce with
 [`examples/hfradar_ellipses.py`](examples/hfradar_ellipses.py) on any
-total-current netCDF (`water_u`/`water_v` on time/lat/lon).*
+total-current netCDF (`water_u`/`water_v` on time/lat/lon)._
 
 ## Geodetic-phase altimetry
 
@@ -276,12 +280,12 @@ One `solve_many(..., gappy="ne")` call fits 8 constituents at 212 0.25° cells
 
 ![UTide harmonic analysis of geodetic-phase CryoSat-2 altimetry over the Sunda Strait](examples/cryosat2_geodetic_demo.png)
 
-*The fitted M2 field (median 30 cm) tracks the FES-based DUACS tide model
+_The fitted M2 field (median 30 cm) tracks the FES-based DUACS tide model
 where FES is reliable (r = 0.69, median |dA| = 3.6 cm) and quantifies its
 error where it is not: near the strait narrows the altimetry fit (1.06 m)
 sides with FES2014 (1.16 m) against TPXO9 (0.2 m). Reproduce with
 [`examples/geodetic_cryosat2.py`](examples/geodetic_cryosat2.py) — downloads
-the data with the free `copernicusmarine` CLI, runs on CPU or GPU.*
+the data with the free `copernicusmarine` CLI, runs on CPU or GPU._
 
 ## A century of tide-gauge data
 
@@ -292,13 +296,13 @@ seconds:
 
 ![UTide single-series GPU fit of 127 years of hourly tide-gauge data from San Francisco](examples/sanfrancisco_century_demo.png)
 
-*NOAA CO-OPS station 9414290, 1,085,397 hourly samples (1900–2026), 18
+_NOAA CO-OPS station 9414290, 1,085,397 hourly samples (1900–2026), 18
 constituents from the annual SA down to 2N2 — 3.8 s on an RTX 4060 vs
 ~106 s CPU. The fitted MSL trend (1.96 mm/yr) matches NOAA's published
 1.94 mm/yr, M2 (56 cm) matches the known value, and `method="robust"`
 (GPU IRLS) holds the solution through the March 2011 tsunami. Reproduce with
 [`examples/sanfrancisco_century.py`](examples/sanfrancisco_century.py) —
-downloads the data from the public CO-OPS API, runs on CPU or GPU.*
+downloads the data from the public CO-OPS API, runs on CPU or GPU._
 
 ## Atmospheric tides from ERA5
 
@@ -308,10 +312,10 @@ over Indonesia — the land-sea heating contrast shows up directly in S1:
 
 ![UTide atmospheric-tide analysis of ERA5 surface pressure over Indonesia](examples/era5_atm_tides_demo.png)
 
-*Fitted S1 (median ~1.0 hPa) and S2 (~1.3 hPa) match the classical
+_Fitted S1 (median ~1.0 hPa) and S2 (~1.3 hPa) match the classical
 meteorological values. Reproduce with
 [`examples/era5_atm_tides.py`](examples/era5_atm_tides.py) on ERA5 monthly
-netCDFs from the Copernicus Climate Data Store.*
+netCDFs from the Copernicus Climate Data Store._
 
 ## A whole gauge network in one call
 
@@ -321,10 +325,10 @@ deployment history and NaN gap pattern — fitted together in a single
 
 ![UTide tidal analysis of the NOAA CO-OPS station network](examples/coops_network_demo.png)
 
-*2019–2021 hourly heights, 10 constituents. The largest M2 amplitudes land
+_2019–2021 hourly heights, 10 constituents. The largest M2 amplitudes land
 exactly where they should: Newfoundland and the Bay of Fundy (up to
 2.7 m). Reproduce with
-[`examples/coops_network.py`](examples/coops_network.py).*
+[`examples/coops_network.py`](examples/coops_network.py)._
 
 ## Hold-out prediction skill
 
@@ -333,6 +337,6 @@ Francisco record, predict the fully withheld 2016–2026 decade:
 
 ![Hold-out tide prediction skill for San Francisco](examples/sf_prediction_skill_demo.png)
 
-*88,560 never-seen samples predicted in 0.2 s: **R² = 0.971, RMSE = 9.4 cm**
+_88,560 never-seen samples predicted in 0.2 s: **R² = 0.971, RMSE = 9.4 cm**
 against a 1-m tidal range. Reproduce with
-[`examples/sf_prediction_skill.py`](examples/sf_prediction_skill.py).*
+[`examples/sf_prediction_skill.py`](examples/sf_prediction_skill.py)._

@@ -4,6 +4,17 @@ This is the changelog for the `utide-gpu` fork. See the upstream project,
 [wesleybowman/UTide](https://github.com/wesleybowman/UTide), for the history of
 the base package.
 
+## Unreleased
+
+- MATLAB UTide `prefilt=` on `solve` / `solve_many` (transfer `P`/`frq`/`rng` applied in `ut_E`).
+- Stock t_tide infer presets via `make_infer_config(preset=...)` / `list_infer_presets()`.
+- `solve_many`: `method='robust'` and `order_constit` on CPU and GPU.
+- Option validation for `solve` / `solve_many` kwargs; reconstruct input validation.
+- Docs: remove claim of silent CPU fallback for unsupported GPU combinations.
+- Split shared helpers into `_opts` / `_ols`.
+- Broader Hypothesis property coverage.
+- 2-D linear CI host-inverse parity with batched GPU paths.
+
 ## v0.5.0
 
 - `solve_many(gappy=...)`: masked batched normal-equations path for series
@@ -45,7 +56,9 @@ the base package.
 ## v0.4.0
 
 - Optional GPU (CuPy) backend: `solve(..., gpu=True)` accelerates harmonic-basis
-  construction and the OLS/robust solve, with automatic CPU fallback.
+  construction and the OLS/robust solve; unsupported GPU option combinations
+  emit a `warn_gpu_fallback` `UserWarning` (not silent). `solve_many` /
+  `reconstruct_many` with `gpu=True` raise `RuntimeError` without CuPy/CUDA.
 - `solve_many`: batched fit for many series sharing one time base, with
   per-series gap handling and streaming of batches larger than GPU memory.
 - `gpu_precision="single"`: mixed-precision (float32) path for a large speedup

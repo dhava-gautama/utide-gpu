@@ -212,3 +212,42 @@ def test_MC():
         print(
             f"{name:>5} {Lsmaj:10.4g} {Lsmaj_ci:10.4g} {Lsmin:10.4g} {Lsmin_ci:10.4g} {theta:10.4g} {theta_ci:10.4g} {gg:10.4g} {gg_ci:10.4g}",  # noqa: E501
         )
+
+
+def _eight_tide_design(nt=24 * 90, lat=45.0):
+    """Real 8-tide + mean + trend design (ut_E), not a raw complex exponential Gram."""
+    from utide.constituent_selection import ut_cnstitsel
+    from utide.harmonics import ut_E
+
+    t = np.arange(nt, dtype=np.float64) / 24.0
+    tref = float(0.5 * (t[0] + t[-1]))
+    lor = float(np.ptp(t)) or 1.0
+    constit = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
+    cnstit, _coef = ut_cnstitsel(tref, 1.0 / (24.0 * lor), constit, None)
+    ngflgs = [0, 0, 0, 0]
+    E = ut_E(t, tref, cnstit.NR.frq, cnstit.NR.lind, lat, ngflgs, None)
+    trend = ((t - tref) / lor).astype(np.float64)
+    return t, tref, lor, E, trend
+
+
+def test_complete_ols_ne_matches_lstsq_8tide():
+    """Standard 8 tides + trend: Gram NE matches QR lstsq at ~1e-10 (CPU)."""
+    from utide._solve import _complete_ols, _complete_ols_from_E, _pack_harmonic_basis
+
+    rng = np.random.default_rng(0)
+    t, _tref, _lor, E, trend = _eight_tide_design()
+    nt = t.size
+    B = _pack_harmonic_basis(np, E, trend_col=trend, include_mean=True)
+    x = (
+        np.cos(2 * np.pi * t * 24.0 / 12.42)
+        + 0.4 * np.cos(2 * np.pi * t * 24.0 / 12.0)
+        + 0.01 * rng.standard_normal(nt)
+    ).astype(np.complex128)
+    G = B.conj().T @ B
+    G = 0.5 * (G + G.conj().T)
+    np.linalg.cholesky(G)  # real 8-tide Gram is SPD: NE, not QR fallback
+    m_ne = _complete_ols(np, B, x, use_ne=True)
+    m_qr = _complete_ols(np, B, x, use_ne=False)
+    m_e = _complete_ols_from_E(np, E, x, trend_col=trend, include_mean=True, use_ne=True)
+    assert np.allclose(m_ne, m_qr, rtol=1e-10, atol=1e-12)
+    assert np.allclose(m_e, m_qr, rtol=1e-10, atol=1e-12)

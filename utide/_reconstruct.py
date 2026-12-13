@@ -1,8 +1,43 @@
 import numpy as np
 
+from ._backend import (
+    ap_am_from_coef,
+    asnumpy,
+    energy_noise,
+    get_xp_for_ngflgs,
+    harmonic_sum,
+)
+from ._opts import (
+    validate_epoch,
+    validate_gpu,
+    validate_min_pe,
+    validate_min_snr,
+    validate_reconstruct_constit,
+    validate_verbose,
+)
 from ._time_conversion import _normalize_time
-from .harmonics import ut_E
 from .utilities import Bunch
+
+
+def _require_t_1d(t):
+    t = np.atleast_1d(t)
+    if t.ndim != 1:
+        raise ValueError("t must be a 1-D array")
+    return t
+
+
+def _constit_indices(names, constit):
+    """Row indices in ``names`` for validated ``constit``, or None for all."""
+    constit = validate_reconstruct_constit(constit)
+    if constit is None:
+        return None
+    name_list = [str(c) for c in np.asarray(names)]
+    present = set(name_list)
+    missing = [c for c in constit if c not in present]
+    if missing:
+        raise ValueError(f"constit names not present in coef: {missing!r}")
+    wanted = set(constit)
+    return [i for i, c in enumerate(name_list) if c in wanted]
 
 
 def reconstruct(
@@ -46,9 +81,10 @@ def reconstruct(
         where PE is based on the amplitudes in ``coef``.
     gpu : {False, True}, optional
         If True, build the harmonic basis and apply the coefficients on the
-        GPU via CuPy (with automatic CPU fallback for unsupported option
-        combinations). Default is False. See also :func:`utide.reconstruct_many`
-        for predicting a whole `solve_many` result in one batched call.
+        GPU via CuPy. If the stored nodal/phase flags have no GPU basis,
+        :func:`warn_gpu_fallback` is emitted and NumPy is used. Default is
+        False. See also :func:`utide.reconstruct_many` for predicting a whole
+        `solve_many` result in one batched call.
 
     Returns
     -------
@@ -66,10 +102,15 @@ def reconstruct(
 
     """
 
+    epoch = validate_epoch(epoch)
+    verbose = validate_verbose(verbose)
+    constit = validate_reconstruct_constit(constit)
+    min_SNR = validate_min_snr(min_SNR)
+    min_PE = validate_min_pe(min_PE)
+    gpu = validate_gpu(gpu)
+
     out = Bunch(t_in=t, epoch=epoch, constit=constit, min_SNR=min_SNR, min_PE=min_PE)
-    t = np.atleast_1d(t)
-    if t.ndim != 1:
-        raise ValueError("t must be a 1-D array")
+    t = _require_t_1d(t)
     t = _normalize_time(t, epoch)
     if epoch == "python":
         out.t_mpl = out.t_in
@@ -101,36 +142,18 @@ def _reconstruct(t, goodmask, coef, verbose, constit, min_SNR, min_PE, gpu=False
     twodim = coef["aux"]["opt"]["twodim"]
 
     # Determine constituents to include.
-    if constit is not None:
-        ind = [i for i, c in enumerate(coef["name"]) if c in constit]
-    elif (min_SNR == 0 and min_PE == 0) or coef["aux"]["opt"]["nodiagn"]:
-        ind = slice(None)
-    else:
-        if twodim:
-            E = coef["Lsmaj"] ** 2 + coef["Lsmin"] ** 2
-            N = (coef["Lsmaj_ci"] / 1.96) ** 2 + (coef["Lsmin_ci"] / 1.96) ** 2
+    ind = _constit_indices(coef["name"], constit)
+    if ind is None:
+        if (min_SNR == 0 and min_PE == 0) or coef["aux"]["opt"]["nodiagn"]:
+            ind = slice(None)
         else:
-            E = coef["A"] ** 2
-            N = (coef["A_ci"] / 1.96) ** 2
-        SNR = E / N
-        PE = 100 * E / E.sum()
-        with np.errstate(invalid="ignore"):
-            ind = np.logical_and(SNR >= min_SNR, PE >= min_PE)
+            E, N = energy_noise(np, twodim, coef)
+            SNR = E / N
+            PE = 100 * E / E.sum()
+            with np.errstate(invalid="ignore"):
+                ind = np.logical_and(SNR >= min_SNR, PE >= min_PE)
 
-    # Complex coefficients.
-    rpd = np.pi / 180
-    if twodim:
-        ap = 0.5 * (
-            (coef["Lsmaj"][ind] + coef["Lsmin"][ind])
-            * np.exp(1j * (coef["theta"][ind] - coef["g"][ind]) * rpd)
-        )
-        am = 0.5 * (
-            (coef["Lsmaj"][ind] - coef["Lsmin"][ind])
-            * np.exp(1j * (coef["theta"][ind] + coef["g"][ind]) * rpd)
-        )
-    else:
-        ap = 0.5 * coef["A"][ind] * np.exp(-1j * coef["g"][ind] * rpd)
-        am = np.conj(ap)
+    ap, am = ap_am_from_coef(np, coef, twodim, ind)
 
     ngflgs = [
         coef["aux"]["opt"]["nodsatlint"],
@@ -142,38 +165,18 @@ def _reconstruct(t, goodmask, coef, verbose, constit, min_SNR, min_PE, gpu=False
     if verbose:
         print("prep/calcs ... ", end="")
 
-    # GPU path: build the basis and apply the coefficients on the device. Falls
-    # back to the CPU for option combinations the GPU basis does not support.
-    use_gpu = False
-    if gpu:
-        from ._backend import asnumpy, get_xp
-        from ._harmonics_xp import gpu_supported, ut_E_xp
-
-        use_gpu = gpu_supported(ngflgs)
-
-    if use_gpu:
-        xp = get_xp(True)
-        Ed = ut_E_xp(
-            xp,
-            xp.asarray(t),
-            coef["aux"]["reftime"],
-            coef["aux"]["frq"][ind],
-            coef["aux"]["lind"][ind],
-            coef["aux"]["lat"],
-            ngflgs,
-        )
-        fit = asnumpy(Ed @ xp.asarray(ap) + Ed.conj() @ xp.asarray(am))
-    else:
-        E = ut_E(
-            t,
-            coef["aux"]["reftime"],
-            coef["aux"]["frq"][ind],
-            coef["aux"]["lind"][ind],
-            coef["aux"]["lat"],
-            ngflgs,
-            coef["aux"]["opt"]["prefilt"],
-        )
-        fit = np.dot(E, ap) + np.dot(np.conj(E), am)
+    fit = _basis_fit(
+        t,
+        coef["aux"]["reftime"],
+        coef["aux"]["frq"][ind],
+        coef["aux"]["lind"][ind],
+        coef["aux"]["lat"],
+        ngflgs,
+        ap,
+        am,
+        gpu,
+        f"reconstruct: ngflgs={list(ngflgs)} has no GPU basis",
+    )
 
     # Mean (& trend).
     u = np.empty(goodmask.shape, dtype=float)
@@ -200,7 +203,40 @@ def _reconstruct(t, goodmask, coef, verbose, constit, min_SNR, min_PE, gpu=False
     return u, v
 
 
-def reconstruct_many(t, coefs, epoch=None, gpu=True):
+def _batched_coef_has_diagnostics(coefs, twodim):
+    if twodim:
+        return "Lsmaj_ci" in coefs and "Lsmin_ci" in coefs
+    return "A_ci" in coefs
+
+
+def _basis_fit(t, tref, frq, lind, lat, ngflgs, ap, am, gpu, reason):
+    """Shared CPU/GPU ``E @ ap + conj(E) @ am`` (NumPy result)."""
+    from ._harmonics_xp import ut_E_xp
+
+    xp, _ = get_xp_for_ngflgs(gpu, ngflgs, reason)
+    E = ut_E_xp(xp, xp.asarray(t), tref, frq, lind, lat, ngflgs)
+    return asnumpy(harmonic_sum(xp, E, ap, am))
+
+
+def _apply_snr_pe_mask(ap, am, coefs, twodim, min_SNR, min_PE):
+    """Zero complex coefficients where SNR/PE fail (per series)."""
+    E, N = energy_noise(np, twodim, coefs)
+    SNR = E / N
+    PE = 100 * E / np.nansum(E, axis=0, keepdims=True)
+    with np.errstate(invalid="ignore"):
+        mask = np.logical_and(SNR >= min_SNR, PE >= min_PE)
+    return ap * mask, am * mask
+
+
+def reconstruct_many(
+    t,
+    coefs,
+    epoch=None,
+    gpu=True,
+    constit=None,
+    min_SNR=2,
+    min_PE=0,
+):
     """
     Predict the tide for every series in a :func:`utide.solve_many` result.
 
@@ -217,7 +253,20 @@ def reconstruct_many(t, coefs, epoch=None, gpu=True):
     epoch : optional
         As in :func:`utide.solve`; needed when ``t`` is a float datenum.
     gpu : bool, optional
-        Use the CuPy backend if available (default True).
+        Use the CuPy backend (default True). Requires CuPy with a working CUDA
+        device; raises ``RuntimeError`` if ``gpu`` is True but CuPy/CUDA is
+        unavailable (no silent CPU fallback). If the stored nodal/phase flags
+        have no GPU basis, :func:`warn_gpu_fallback` is emitted and NumPy is
+        used.
+    constit : {None, array_like}, optional
+        As in :func:`reconstruct`: include only these named constituents.
+    min_SNR : float, optional
+        As in :func:`reconstruct`. Requires per-series confidence intervals
+        (``A_ci`` or ``Lsmaj_ci``/``Lsmin_ci``) on ``coefs``; otherwise all
+        constituents are used, matching the scalar path when diagnostics are
+        absent.
+    min_PE : float, optional
+        As in :func:`reconstruct`.
 
     Returns
     -------
@@ -235,50 +284,44 @@ def reconstruct_many(t, coefs, epoch=None, gpu=True):
     ``aux['lat']`` (the median latitude), which is accurate for bands of a
     couple of degrees.
     """
-    from ._backend import asnumpy, get_xp
-    from ._harmonics_xp import gpu_supported, ut_E_xp
+    epoch = validate_epoch(epoch)
+    gpu = validate_gpu(gpu)
+    constit = validate_reconstruct_constit(constit)
+    min_SNR = validate_min_snr(min_SNR)
+    min_PE = validate_min_pe(min_PE)
 
     aux = coefs["aux"]
-    t = _normalize_time(np.atleast_1d(t), epoch).astype(float)
-    rpd = np.pi / 180
+    t = _normalize_time(_require_t_1d(t), epoch).astype(float)
 
     twodim = "Lsmaj" in coefs
-    if twodim:
-        Lsmaj = np.asarray(coefs["Lsmaj"])
-        Lsmin = np.asarray(coefs["Lsmin"])
-        theta = np.asarray(coefs["theta"])
-        g = np.asarray(coefs["g"])
-        ap = 0.5 * (Lsmaj + Lsmin) * np.exp(1j * (theta - g) * rpd)
-        am = 0.5 * (Lsmaj - Lsmin) * np.exp(1j * (theta + g) * rpd)
-    else:
-        ap = 0.5 * np.asarray(coefs["A"]) * np.exp(-1j * np.asarray(coefs["g"]) * rpd)
-        am = np.conj(ap)
+    ap, am = ap_am_from_coef(np, coefs, twodim)
 
-    use_gpu = bool(gpu) and gpu_supported(aux["ngflgs"])
-    xp = get_xp(use_gpu)
-    if use_gpu:
-        E = ut_E_xp(
-            xp,
-            xp.asarray(t),
-            aux["reftime"],
-            coefs["frq"],
-            aux["lind"],
-            aux["lat"],
-            aux["ngflgs"],
-        )
+    names = np.asarray(coefs["name"])
+    frq = np.asarray(coefs["frq"])
+    lind = np.asarray(aux["lind"])
+    keep = _constit_indices(names, constit)
+    if keep is not None:
+        keep = np.asarray(keep, dtype=int)
+        ap, am = ap[keep], am[keep]
+        frq, lind = frq[keep], lind[keep]
+    elif (min_SNR == 0 and min_PE == 0) or not _batched_coef_has_diagnostics(coefs, twodim):
+        pass
     else:
-        E = ut_E(
-            t,
-            aux["reftime"],
-            coefs["frq"],
-            aux["lind"],
-            aux["lat"],
-            aux["ngflgs"],
-            [],
-        )
-    apd = xp.asarray(ap)
-    amd = xp.asarray(am)
-    fit = asnumpy(E @ apd + E.conj() @ amd)
+        ap, am = _apply_snr_pe_mask(ap, am, coefs, twodim, min_SNR, min_PE)
+
+    ngflgs = aux["ngflgs"]
+    fit = _basis_fit(
+        t,
+        aux["reftime"],
+        frq,
+        lind,
+        aux["lat"],
+        ngflgs,
+        ap,
+        am,
+        gpu,
+        f"reconstruct_many: ngflgs={list(ngflgs)} has no GPU basis",
+    )
     if twodim:
         out = Bunch()
         out.u = fit.real + np.asarray(coefs["umean"])[None, :]

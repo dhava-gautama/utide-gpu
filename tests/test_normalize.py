@@ -1,7 +1,7 @@
 import datetime
 
 import numpy as np
-import pandas as pd
+import pytest
 
 from utide._time_conversion import _date2num, _normalize_time
 
@@ -28,6 +28,9 @@ def test_datenum():
     assert _date2num("0001-01-01") == -719162
     assert _date2num("0001-01-01", epoch="0000-12-31") == 1
     assert _date2num(datetime.datetime(1, 1, 1)) == -719162
+    pd = pytest.importorskip("pandas")
+    if not hasattr(pd, "to_datetime"):
+        pytest.skip("pandas is incomplete (no to_datetime)")
     assert _date2num(pd.to_datetime("1970-01-01")) == 0
 
 
@@ -42,6 +45,9 @@ def test_normalize_time_numpy():
 
 
 def test_normalize_time_pandas():
+    pd = pytest.importorskip("pandas")
+    if not hasattr(pd, "date_range"):
+        pytest.skip("pandas is incomplete (no date_range)")
     tin = pd.date_range("1970-01-01", "1970-01-10")  # till 10
     texp = np.arange(719163, 719173)
     assert np.array_equal(_normalize_time(tin, epoch=None), texp)

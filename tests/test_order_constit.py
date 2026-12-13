@@ -74,3 +74,10 @@ def test_invalid_snr():
     opts["order_constit"] = "SNR"
     with pytest.raises(ValueError):
         solve(time, time_series, lat=45, **opts)
+
+
+def test_invalid_order_constit_name():
+    opts = opts0.copy()
+    opts["order_constit"] = ["M2", "NOT_A_CONSTIT"]
+    with pytest.raises(ValueError, match="unknown constituent name in order_constit"):
+        solve(time, time_series, lat=45, **opts)
