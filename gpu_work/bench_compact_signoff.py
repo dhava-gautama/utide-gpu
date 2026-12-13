@@ -33,9 +33,20 @@ KW = dict(
 def synth(nt, S, seed=7):
     rng = np.random.default_rng(seed)
     t = np.arange(nt, dtype=np.float64) / 24.0
-    fr = [1 / 12.42, 1 / 12.0, 1 / 12.66, 1 / 11.97, 1 / 23.93, 1 / 25.82, 1 / 24.07, 1 / 26.87]
+    fr = [
+        1 / 12.42,
+        1 / 12.0,
+        1 / 12.66,
+        1 / 11.97,
+        1 / 23.93,
+        1 / 25.82,
+        1 / 24.07,
+        1 / 26.87,
+    ]
     base = sum(np.cos(2 * np.pi * f * 24 * t + i * 0.7) for i, f in enumerate(fr))
-    X = rng.uniform(0.5, 1.5, S)[None, :] * base[:, None] + 0.05 * rng.standard_normal((nt, S))
+    X = rng.uniform(0.5, 1.5, S)[None, :] * base[:, None] + 0.05 * rng.standard_normal(
+        (nt, S),
+    )
     return t, X
 
 

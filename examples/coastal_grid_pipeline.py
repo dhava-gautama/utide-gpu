@@ -117,7 +117,9 @@ def main(argv=None):
         "mixed (mainly diurnal)",
         "diurnal",
     ]
-    regime_idx = np.array([labels_order.index(str(r)) for r in np.asarray(regime)]).reshape(
+    regime_idx = np.array(
+        [labels_order.index(str(r)) for r in np.asarray(regime)],
+    ).reshape(
         ny,
         nx,
     )
@@ -147,7 +149,12 @@ def main(argv=None):
         vmax=len(labels_order) - 0.5,
     )
     axes[0, 2].set_title("form-factor class")
-    cbar = fig.colorbar(im2, ax=axes[0, 2], fraction=0.046, ticks=range(len(labels_order)))
+    cbar = fig.colorbar(
+        im2,
+        ax=axes[0, 2],
+        fraction=0.046,
+        ticks=range(len(labels_order)),
+    )
     cbar.ax.set_yticklabels([s.split("(")[0].strip() for s in labels_order], fontsize=8)
 
     im3 = axes[1, 0].pcolormesh(MHW, shading="auto")

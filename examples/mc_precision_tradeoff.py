@@ -47,7 +47,8 @@ def synth(nt_days=40, seed=3):
     nt = int(nt_days * 24)
     t = np.arange(nt, dtype=float) / 24.0
     h = sum(
-        a * np.cos(2 * np.pi * f * 24.0 * t + i * 0.4) for i, (a, f) in enumerate(zip(AMP, CPH, strict=True))
+        a * np.cos(2 * np.pi * f * 24.0 * t + i * 0.4)
+        for i, (a, f) in enumerate(zip(AMP, CPH, strict=True))
     )
     h = h + 0.02 * rng.standard_normal(nt)
     return t, h
@@ -65,18 +66,18 @@ def probe_gpu():
 
 
 def run_solve(t, h, *, gpu, gpu_precision, mc_n):
-    kw = dict(
-        lat=LAT,
-        constit=CONSTIT,
-        epoch=EPOCH,
-        method="ols",
-        conf_int="MC",
-        MC_n=mc_n,
-        trend=True,
-        nodal=True,
-        verbose=False,
-        gpu=gpu,
-    )
+    kw = {
+        "lat": LAT,
+        "constit": CONSTIT,
+        "epoch": EPOCH,
+        "method": "ols",
+        "conf_int": "MC",
+        "MC_n": mc_n,
+        "trend": True,
+        "nodal": True,
+        "verbose": False,
+        "gpu": gpu,
+    }
     if gpu:
         kw["gpu_precision"] = gpu_precision
     t0 = time.perf_counter()
@@ -108,7 +109,13 @@ def main(argv=None):
     labels, times, dA = [], [], []
 
     print(f"MC_n={args.mc_n}; record={len(t)} hourly samples")
-    coef_cpu, dt_cpu = run_solve(t, h, gpu=False, gpu_precision="double", mc_n=args.mc_n)
+    coef_cpu, dt_cpu = run_solve(
+        t,
+        h,
+        gpu=False,
+        gpu_precision="double",
+        mc_n=args.mc_n,
+    )
     names = list(coef_cpu.name)
     A_cpu = {n: float(coef_cpu.A[i]) for i, n in enumerate(names)}
     labels.append("CPU")
@@ -125,7 +132,11 @@ def main(argv=None):
                 gpu_precision=prec,
                 mc_n=args.mc_n,
             )
-            A_g = {n: float(coef_g.A[list(coef_g.name).index(n)]) for n in names if n in list(coef_g.name)}
+            A_g = {
+                n: float(coef_g.A[list(coef_g.name).index(n)])
+                for n in names
+                if n in list(coef_g.name)
+            }
             md = max(abs(A_g[n] - A_cpu[n]) for n in A_cpu if n in A_g)
             labels.append(label)
             times.append(dt_g)
@@ -145,7 +156,12 @@ def main(argv=None):
     rows = [["backend", "time (s)", "max |ΔA| vs CPU"]]
     for lab, tt, da in zip(labels, times, dA, strict=True):
         rows.append([lab, f"{tt:.3f}", f"{da:.3e}"])
-    table = axes[1].table(cellText=rows[1:], colLabels=rows[0], loc="center", cellLoc="center")
+    table = axes[1].table(
+        cellText=rows[1:],
+        colLabels=rows[0],
+        loc="center",
+        cellLoc="center",
+    )
     table.auto_set_font_size(False)
     table.set_fontsize(10)
     table.scale(1.1, 1.4)

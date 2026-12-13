@@ -13,7 +13,7 @@ from utide import solve, solve_many, reconstruct, reconstruct_many
 coef = solve(t, h, lat=45.0, conf_int="linear", gpu=True)
 tide = reconstruct(t, coef, min_SNR=2)
 
-out = solve_many(t, X, lat=45.0, gpu=True)       # X: (n_times, n_series)
+out = solve_many(t, X, lat=45.0, gpu=True)  # X: (n_times, n_series)
 pred = reconstruct_many(t, out, min_SNR=2)
 ```
 
@@ -100,9 +100,14 @@ Upstream CPU-only package (no GPU / `solve_many`): `pip install utide` or `conda
 from utide import solve, reconstruct, solve_many, make_infer_config
 
 coef = solve(
-    t, h, lat=45.0,
-    method="ols", conf_int="linear",
-    nodal=True, trend=True, Rayleigh_min=1.0,
+    t,
+    h,
+    lat=45.0,
+    method="ols",
+    conf_int="linear",
+    nodal=True,
+    trend=True,
+    Rayleigh_min=1.0,
 )
 tide = reconstruct(t, coef, min_SNR=2)
 
@@ -140,9 +145,18 @@ from utide import make_infer_config, reconstruct, solve, summary, to_text
 
 infer = make_infer_config(preset="ttide_demo")  # P1←K1, K2←S2
 coef = solve(
-    t, h, lat=41.5, constit=["M2", "S2", "N2", "K1", "O1"],
-    shallow=["M4", "MS4", "M6"], infer=infer, epoch="2000-01-01",
-    method="ols", conf_int="linear", trend=True, nodal=True, verbose=False,
+    t,
+    h,
+    lat=41.5,
+    constit=["M2", "S2", "N2", "K1", "O1"],
+    shallow=["M4", "MS4", "M6"],
+    infer=infer,
+    epoch="2000-01-01",
+    method="ols",
+    conf_int="linear",
+    trend=True,
+    nodal=True,
+    verbose=False,
 )
 tide = reconstruct(t, coef, epoch="2000-01-01", min_SNR=2, verbose=False)
 print(summary(coef, print=False))
@@ -171,8 +185,15 @@ CONST = {
 astro, ader = astron(2451544.5)  # JD ≈ 2000-01-01
 nodal = vuf(t, CONST["name"], lat=37.8, tref=t.mean(), nodal=True)
 tide = predict_constants(
-    t, CONST, lat=37.8, epoch="2000-01-01", tref=float(t.mean()),
-    nodal=True, phase="Greenwich", trend=False, verbose=False,
+    t,
+    CONST,
+    lat=37.8,
+    epoch="2000-01-01",
+    tref=float(t.mean()),
+    nodal=True,
+    phase="Greenwich",
+    trend=False,
+    verbose=False,
 )
 ```
 
@@ -190,9 +211,18 @@ PYTHONPATH=. python examples/mc_precision_tradeoff.py --out examples/mc_precisio
 from utide import solve
 
 coef = solve(
-    t, h, lat=45.0, constit=["M2", "S2", "N2", "K1", "O1"],
-    epoch="2000-01-01", method="ols", conf_int="MC", MC_n=40,
-    trend=True, nodal=True, verbose=False, gpu=False,
+    t,
+    h,
+    lat=45.0,
+    constit=["M2", "S2", "N2", "K1", "O1"],
+    epoch="2000-01-01",
+    method="ols",
+    conf_int="MC",
+    MC_n=40,
+    trend=True,
+    nodal=True,
+    verbose=False,
+    gpu=False,
 )
 # Optional GPU screen: gpu=True, gpu_precision="single" (prefer "double" for finals)
 ```
@@ -209,13 +239,24 @@ PYTHONPATH=. python examples/coastal_grid_pipeline.py --out examples/coastal_gri
 
 ```python
 from utide import (
-    reconstruct_many, solve_many, tidal_characteristics_many, tidal_form_factor,
+    reconstruct_many,
+    solve_many,
+    tidal_characteristics_many,
+    tidal_form_factor,
 )
 
 coef = solve_many(
-    t, X, lat=42.0, constit=["M2", "S2", "N2", "K1", "O1"],
-    epoch="2000-01-01", method="ols", conf_int="none",
-    trend=True, nodal=True, verbose=False, gpu=False,
+    t,
+    X,
+    lat=42.0,
+    constit=["M2", "S2", "N2", "K1", "O1"],
+    epoch="2000-01-01",
+    method="ols",
+    conf_int="none",
+    trend=True,
+    nodal=True,
+    verbose=False,
+    gpu=False,
 )
 H = reconstruct_many(t, coef, epoch="2000-01-01", gpu=False, min_SNR=0)
 datums = tidal_characteristics_many(t, H, epoch="2000-01-01")
@@ -287,9 +328,9 @@ UTide reproduces NOAA’s **official published harmonic constants**. One year (2
 ```python
 from utide import tidal_characteristics, tidal_characteristics_many, tidal_form_factor
 
-c = tidal_characteristics(t, h)       # MHW, MLW, MTL, MTR, ED, FD
+c = tidal_characteristics(t, h)  # MHW, MLW, MTL, MTR, ED, FD
 maps = tidal_characteristics_many(t, X)
-ff = tidal_form_factor(coef)              # (K1+O1)/(M2+S2) + class
+ff = tidal_form_factor(coef)  # (K1+O1)/(M2+S2) + class
 ```
 
 Datum set follows DHI [tide_analytics](https://github.com/DHI/tide_analytics) (independent NumPy/SciPy implementation).

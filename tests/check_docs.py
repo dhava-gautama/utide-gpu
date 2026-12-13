@@ -37,9 +37,7 @@ FENCE_RE = re.compile(r"```python\n(.*?)```", re.DOTALL | re.IGNORECASE)
 # like [![alt](img)](LICENSE.txt).
 LINK_DEST_RE = re.compile(r"\]\(([^)]+)\)")
 
-FORBIDDEN_SUBSTRINGS = (
-    "min_snr",  # public API is min_SNR
-)
+FORBIDDEN_SUBSTRINGS = ("min_snr",)  # public API is min_SNR
 
 
 def _public_utide_names() -> set[str]:
@@ -49,7 +47,12 @@ def _public_utide_names() -> set[str]:
     return names
 
 
-def _check_import_from(node: ast.ImportFrom, public: set[str], errors: list[str], label: str) -> None:
+def _check_import_from(
+    node: ast.ImportFrom,
+    public: set[str],
+    errors: list[str],
+    label: str,
+) -> None:
     mod = node.module or ""
     if mod == "utide":
         for alias in node.names:
@@ -59,7 +62,7 @@ def _check_import_from(node: ast.ImportFrom, public: set[str], errors: list[str]
             if name == "plot_diagnostics":
                 errors.append(
                     f"{label}: import plot_diagnostics from utide.plot_diagnostics "
-                    "(submodule-only; not a top-level export)"
+                    "(submodule-only; not a top-level export)",
                 )
             elif name not in public:
                 errors.append(f"{label}: unknown public name from utide: {name!r}")
@@ -108,7 +111,9 @@ def check_python_snippets(text: str, public: set[str]) -> tuple[list[str], list[
                         try:
                             importlib.import_module(alias.name)
                         except Exception as exc:  # noqa: BLE001
-                            errors.append(f"{label}: cannot import {alias.name!r}: {exc}")
+                            errors.append(
+                                f"{label}: cannot import {alias.name!r}: {exc}",
+                            )
         notes.append(f"{label}: OK ({nlines} lines)")
     if not notes:
         errors.append("README.md: no ```python``` fenced blocks found")
@@ -157,7 +162,9 @@ def check_local_links(text: str) -> tuple[list[str], list[str], list[str]]:
             notes.append(f"link OK: {rel}")
             continue
         suffix = path.suffix.lower()
-        soft = suffix in IMAGE_SUFFIXES and any(rel == p or rel.startswith(p) for p in SOFT_IMAGE_PREFIXES)
+        soft = suffix in IMAGE_SUFFIXES and any(
+            rel == p or rel.startswith(p) for p in SOFT_IMAGE_PREFIXES
+        )
         if soft:
             warnings.append(f"missing image (soft): {rel}")
         else:
@@ -185,7 +192,9 @@ def check_external_urls(text: str, *, timeout: float = 5.0) -> list[str]:
                 if code >= 400:
                     warnings.append(f"external URL HTTP {code}: {dest}")
         except Exception as exc:  # noqa: BLE001 — soft-fail network/SSL/etc.
-            warnings.append(f"external URL check skipped/failed ({exc.__class__.__name__}): {dest}")
+            warnings.append(
+                f"external URL check skipped/failed ({exc.__class__.__name__}): {dest}",
+            )
     return warnings
 
 

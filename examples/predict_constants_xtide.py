@@ -56,7 +56,9 @@ def main(argv=None):
     # astron expects Julian dates; map datenum days-since-epoch to a JD slice.
     jd0 = 2451544.5  # J2000 ≈ 2000-01-01.0
     astro, ader = astron(jd0 + t[:3])
-    print(f"astron(jd0..): shape {np.asarray(astro).shape}, ader {np.asarray(ader).shape}")
+    print(
+        f"astron(jd0..): shape {np.asarray(astro).shape}, ader {np.asarray(ader).shape}",
+    )
 
     nodal = vuf(t, CONST["name"], lat=LAT, tref=tref, nodal=True, phase="Greenwich")
     print(
