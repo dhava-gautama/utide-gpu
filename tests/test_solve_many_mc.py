@@ -2,8 +2,8 @@
 
 import numpy as np
 import pytest
+from test_solve_many import CONSTIT, EPOCH, _series
 
-from tests.test_solve_many import CONSTIT, EPOCH, _series
 from utide import solve, solve_many
 from utide._opts import validate_mc_n
 
@@ -21,16 +21,16 @@ def test_solve_many_mc_finite_and_matches_solve(mc_n):
     np.random.seed(123)
     t, u = _series()
     X = np.column_stack([u, 0.85 * u + 0.02 * np.random.randn(len(u))])
-    kw = dict(
-        lat=45,
-        constit=CONSTIT,
-        gpu=False,
-        epoch=EPOCH,
-        verbose=False,
-        trend=True,
-        conf_int="MC",
-        MC_n=mc_n,
-    )
+    kw = {
+        "lat": 45,
+        "constit": CONSTIT,
+        "gpu": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "trend": True,
+        "conf_int": "MC",
+        "MC_n": mc_n,
+    }
     om = solve_many(t, X, **kw)
     _assert_finite_mc(om)
 

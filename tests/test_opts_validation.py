@@ -31,15 +31,21 @@ from utide._opts import (
 
 t = np.arange(48) / 24.0
 u = np.cos(2 * np.pi * t / 0.5175)
-_SOLVE_OK = dict(lat=45, constit=["M2"], conf_int="none", epoch="python", verbose=False)
-_MANY_OK = dict(
-    lat=45,
-    constit=["M2"],
-    conf_int="none",
-    epoch="python",
-    verbose=False,
-    gpu=False,
-)
+_SOLVE_OK = {
+    "lat": 45,
+    "constit": ["M2"],
+    "conf_int": "none",
+    "epoch": "python",
+    "verbose": False,
+}
+_MANY_OK = {
+    "lat": 45,
+    "constit": ["M2"],
+    "conf_int": "none",
+    "epoch": "python",
+    "verbose": False,
+    "gpu": False,
+}
 
 
 def test_validate_method():

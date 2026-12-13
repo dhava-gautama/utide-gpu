@@ -248,6 +248,13 @@ def test_complete_ols_ne_matches_lstsq_8tide():
     np.linalg.cholesky(G)  # real 8-tide Gram is SPD: NE, not QR fallback
     m_ne = _complete_ols(np, B, x, use_ne=True)
     m_qr = _complete_ols(np, B, x, use_ne=False)
-    m_e = _complete_ols_from_E(np, E, x, trend_col=trend, include_mean=True, use_ne=True)
+    m_e = _complete_ols_from_E(
+        np,
+        E,
+        x,
+        trend_col=trend,
+        include_mean=True,
+        use_ne=True,
+    )
     assert np.allclose(m_ne, m_qr, rtol=1e-10, atol=1e-12)
     assert np.allclose(m_e, m_qr, rtol=1e-10, atol=1e-12)

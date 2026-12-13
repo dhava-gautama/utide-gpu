@@ -205,15 +205,15 @@ def _phase_close(a: float, b: float, atol: float = 2.0) -> bool:
     return d <= atol
 
 
-_SOLVE_BASE = dict(
-    lat=42.0,
-    method="ols",
-    phase="raw",
-    nodal=False,
-    trend=False,
-    verbose=False,
-    epoch="python",
-)
+_SOLVE_BASE = {
+    "lat": 42.0,
+    "method": "ols",
+    "phase": "raw",
+    "nodal": False,
+    "trend": False,
+    "verbose": False,
+    "epoch": "python",
+}
 
 
 def _solve_kw(**overrides):
@@ -355,15 +355,15 @@ def test_solve_matches_solve_many_one_column(scale, ndays):
     phases = {n: rng.uniform(0.0, 359.0) for n in constits}
     u = _synthetic_scalar(t, constits, amps, phases, 0.02, rng) * scale
     X = u[:, None]
-    kw_many = dict(
-        lat=45.0,
-        constit=constits,
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw_many = {
+        "lat": 45.0,
+        "constit": constits,
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     kw_solve = {**kw_many, "method": "ols", "conf_int": "none"}
     om = solve_many(t, X, **kw_many)
     c = solve(t, u, **kw_solve)
@@ -388,17 +388,17 @@ def test_epoch_representation_invariance(ndays, t0_offset):
         0.02,
         rng,
     )
-    kw = dict(
-        lat=35.0,
-        constit=["M2", "S2"],
-        method="ols",
-        conf_int="none",
-        nodal=False,
-        trend=False,
-        verbose=False,
-    )
+    kw = {
+        "lat": 35.0,
+        "constit": ["M2", "S2"],
+        "method": "ols",
+        "conf_int": "none",
+        "nodal": False,
+        "trend": False,
+        "verbose": False,
+    }
     c_epoch = solve(t_rel, u, epoch=EPOCH, **kw)
-    t_abs = (
+    (
         normalize_time(t_rel + t0_offset, epoch=EPOCH)
         - normalize_time(
             np.array([t0_offset]),
@@ -419,7 +419,12 @@ def _by_name_close(left, right, rtol, atol):
         np.testing.assert_allclose(left[name][0], right[name][0], rtol=rtol, atol=atol)
         d = (left[name][1] - right[name][1]) % 360
         d = min(d, 360 - d)
-        assert d <= 1e-6 or np.isclose(left[name][1], right[name][1], rtol=rtol, atol=atol)
+        assert d <= 1e-6 or np.isclose(
+            left[name][1],
+            right[name][1],
+            rtol=rtol,
+            atol=atol,
+        )
 
 
 @given(
@@ -437,17 +442,17 @@ def test_solve_matches_solve_many_A_g_by_name(method, scale):
     phases = {"M2": 20.0, "S2": 8.0}
     u = _synthetic_scalar(t, tuple(constits), amps, phases, 0.01, rng) * scale
     X = np.column_stack([u, 0.9 * u])
-    kw = dict(
-        lat=45.0,
-        constit=constits,
-        method=method,
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        conf_int="none",
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": constits,
+        "method": method,
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "conf_int": "none",
+        "gpu": False,
+    }
     om = solve_many(t, X, **kw)
     c = solve(t, u, **kw)
     rtol = 1e-8 if method == "robust" else 1e-10
@@ -519,18 +524,18 @@ def test_order_constit_frequency_sorted_by_frq(ndays, noise):
     amps = {n: rng.uniform(0.2, 1.0) for n in constits}
     phases = {n: rng.uniform(0.0, 359.0) for n in constits}
     u = _synthetic_scalar(t, constits, amps, phases, noise, rng)
-    kw = dict(
-        lat=42.0,
-        constit=list(constits),
-        method="ols",
-        conf_int="none",
-        nodal=False,
-        trend=False,
-        verbose=False,
-        epoch=EPOCH,
-        order_constit="frequency",
-        gpu=False,
-    )
+    kw = {
+        "lat": 42.0,
+        "constit": list(constits),
+        "method": "ols",
+        "conf_int": "none",
+        "nodal": False,
+        "trend": False,
+        "verbose": False,
+        "epoch": EPOCH,
+        "order_constit": "frequency",
+        "gpu": False,
+    }
     c = solve(t, u, **kw)
     frq = np.asarray(c.aux.frq)
     assert np.all(np.diff(frq) >= -1e-15)
@@ -540,7 +545,12 @@ def test_order_constit_frequency_sorted_by_frq(ndays, noise):
 
 
 @given(
-    A_ref=st.floats(min_value=0.05, max_value=2.5, allow_nan=False, allow_infinity=False),
+    A_ref=st.floats(
+        min_value=0.05,
+        max_value=2.5,
+        allow_nan=False,
+        allow_infinity=False,
+    ),
     g_ref=st.integers(min_value=0, max_value=359),
     r=st.floats(min_value=0.05, max_value=0.9, allow_nan=False, allow_infinity=False),
     phase_lag=st.integers(min_value=-40, max_value=40),
@@ -548,7 +558,12 @@ def test_order_constit_frequency_sorted_by_frq(ndays, noise):
 @settings(max_examples=30, deadline=None)
 def test_infer_coupling_helper_A_i_is_r_times_A_ref(A_ref, g_ref, r, phase_lag):
     try:
-        A_i, g_i = infer_coupling_amplitude_phase(A_ref, float(g_ref), r, float(phase_lag))
+        A_i, g_i = infer_coupling_amplitude_phase(
+            A_ref,
+            float(g_ref),
+            r,
+            float(phase_lag),
+        )
     except ValueError:
         assume(False)
     np.testing.assert_allclose(A_i, r * A_ref, rtol=1e-12, atol=1e-12)
@@ -610,8 +625,18 @@ def test_reconstruct_many_snr_pe_keep_masks_per_series(min_SNR, min_PE):
 
 
 @given(
-    ratio=st.floats(min_value=0.2, max_value=0.5, allow_nan=False, allow_infinity=False),
-    phase_lag=st.floats(min_value=5.0, max_value=25.0, allow_nan=False, allow_infinity=False),
+    ratio=st.floats(
+        min_value=0.2,
+        max_value=0.5,
+        allow_nan=False,
+        allow_infinity=False,
+    ),
+    phase_lag=st.floats(
+        min_value=5.0,
+        max_value=25.0,
+        allow_nan=False,
+        allow_infinity=False,
+    ),
 )
 @settings(max_examples=8, deadline=None)
 def test_solve_matches_solve_many_infer_by_name(ratio, phase_lag):
@@ -633,18 +658,18 @@ def test_solve_matches_solve_many_infer_by_name(ratio, phase_lag):
         table=[("S2", "M2", float(ratio), float(phase_lag))],
         approximate=False,
     )
-    kw = dict(
-        lat=45.0,
-        constit=["M2"],
-        infer=infer,
-        method="ols",
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        conf_int="none",
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2"],
+        "infer": infer,
+        "method": "ols",
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "conf_int": "none",
+        "gpu": False,
+    }
     om = solve_many(t, u[:, None], **kw)
     c = solve(t, u, **kw)
     _by_name_close(_A_g_by_name(c), _A_g_by_name(om, series=0), rtol=1e-8, atol=1e-8)
@@ -682,17 +707,17 @@ def test_solve_matches_solve_many_2d_lsmaj_by_name(amp, phase_deg):
     u, v = _synthetic_uv(t, "M2", amp, phase_deg, 0.02, rng)
     U = u[:, None]
     V = v[:, None]
-    kw = dict(
-        lat=45.0,
-        constit=["M2", "S2"],
-        method="ols",
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        conf_int="none",
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2", "S2"],
+        "method": "ols",
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "conf_int": "none",
+        "gpu": False,
+    }
     om = solve_many(t, U, V, **kw)
     c = solve(t, u, v, **kw)
     left = _Lsmaj_by_name(c)
@@ -723,17 +748,17 @@ def test_solve_many_gappy_ne_matches_dropped_row_ols(ndays, n_gaps):
     ug = u.copy()
     idx = rng.choice(u.size, size=min(n_gaps, u.size // 4), replace=False)
     ug[idx] = np.nan
-    kw = dict(
-        lat=45.0,
-        constit=constits,
-        method="ols",
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        conf_int="none",
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": constits,
+        "method": "ols",
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "conf_int": "none",
+        "gpu": False,
+    }
     om = solve_many(t, ug[:, None], gappy="ne", **kw)
     c = solve(t, ug, **kw)
     _by_name_close(_A_g_by_name(c), _A_g_by_name(om, series=0), rtol=1e-8, atol=1e-8)
@@ -760,18 +785,18 @@ def test_order_constit_pe_monotone_when_diagnostics(ndays, noise):
     amps = {n: rng.uniform(0.2, 1.0) for n in constits}
     phases = {n: rng.uniform(0.0, 359.0) for n in constits}
     u = _synthetic_scalar(t, constits, amps, phases, noise, rng)
-    kw = dict(
-        lat=42.0,
-        constit=list(constits),
-        method="ols",
-        conf_int="linear",
-        nodal=False,
-        trend=False,
-        verbose=False,
-        epoch=EPOCH,
-        order_constit="PE",
-        gpu=False,
-    )
+    kw = {
+        "lat": 42.0,
+        "constit": list(constits),
+        "method": "ols",
+        "conf_int": "linear",
+        "nodal": False,
+        "trend": False,
+        "verbose": False,
+        "epoch": EPOCH,
+        "order_constit": "PE",
+        "gpu": False,
+    }
     c = solve(t, u, **kw)
     assume("PE" in c)
     PE = np.asarray(c.PE, dtype=float)
@@ -798,18 +823,18 @@ def test_mc_n_sets_nrlzn_and_finite_A_ci(mc_n):
         0.03,
         rng,
     )
-    kw = dict(
-        lat=45.0,
-        constit=["M2", "S2"],
-        method="ols",
-        conf_int="MC",
-        MC_n=mc_n,
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2", "S2"],
+        "method": "ols",
+        "conf_int": "MC",
+        "MC_n": mc_n,
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     c = solve(t, u, **kw)
     assert c.aux.opt.nrlzn == mc_n
     assert "A_ci" in c
@@ -866,18 +891,18 @@ def test_white_linear_finite_A_ci_solve_matches_many(ndays, noise):
         noise,
         rng,
     )
-    kw = dict(
-        lat=45.0,
-        constit=constits,
-        method="ols",
-        conf_int="linear",
-        white=True,
-        nodal=False,
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": constits,
+        "method": "ols",
+        "conf_int": "linear",
+        "white": True,
+        "nodal": False,
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     c = solve(t, u, **kw)
     assert "A_ci" in c
     assert np.all(np.isfinite(c.A_ci))
@@ -900,7 +925,7 @@ def test_white_linear_finite_A_ci_solve_matches_many(ndays, noise):
             {"nodal": "linear_time", "phase": "Greenwich"},
             {"nodal": True, "phase": "linear_time"},
             {"nodal": "linear_time", "phase": "linear_time"},
-        ]
+        ],
     ),
     ndays=st.integers(min_value=5, max_value=9),
 )
@@ -918,16 +943,16 @@ def test_nodal_phase_linear_time_finite_A_vs_default(mode, ndays):
         0.02,
         rng,
     )
-    base_kw = dict(
-        lat=45.0,
-        constit=constits,
-        method="ols",
-        conf_int="none",
-        trend=False,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    base_kw = {
+        "lat": 45.0,
+        "constit": constits,
+        "method": "ols",
+        "conf_int": "none",
+        "trend": False,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     c_def = solve(t, u, nodal=True, phase="Greenwich", **base_kw)
     c_lt = solve(t, u, **mode, **base_kw)
     assert np.all(np.isfinite(c_lt.A))

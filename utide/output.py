@@ -24,7 +24,11 @@ def to_text(coef, path=None):
     parts = []
     aux = coef.get("aux") if hasattr(coef, "get") else getattr(coef, "aux", None)
     if aux is not None:
-        rd = aux.get("rundescr") if hasattr(aux, "get") else getattr(aux, "rundescr", None)
+        rd = (
+            aux.get("rundescr")
+            if hasattr(aux, "get")
+            else getattr(aux, "rundescr", None)
+        )
         if rd:
             parts.append(str(rd).strip())
             parts.append("")

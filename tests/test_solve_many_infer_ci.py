@@ -25,7 +25,10 @@ def _synthetic_batch(nt, n_series, rng):
 
 
 def _infer_table_from_m2(nt, rng):
-    t_full, u_full = _synthetic_batch(nt, 1, rng)[0], _synthetic_batch(nt, 1, rng)[1][:, 0]
+    t_full, u_full = (
+        _synthetic_batch(nt, 1, rng)[0],
+        _synthetic_batch(nt, 1, rng)[1][:, 0],
+    )
     ref = solve(
         t_full,
         u_full,
@@ -53,15 +56,15 @@ def test_solve_many_infer_linear_ci_present_and_matches_solve():
     infer = _infer_table_from_m2(24 * 31, rng)
     nt = 24 * 21
     t, X = _synthetic_batch(nt, 5, rng)
-    kw = dict(
-        lat=21,
-        constit="auto",
-        infer=infer,
-        conf_int="linear",
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 21,
+        "constit": "auto",
+        "infer": infer,
+        "conf_int": "linear",
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     om = solve_many(t, X, **kw)
     assert hasattr(om, "A_ci") and hasattr(om, "g_ci")
     assert om.A_ci.shape == om.A.shape
@@ -89,16 +92,16 @@ def test_solve_many_infer_mc_matches_solve():
     rng = np.random.default_rng(3)
     infer = _infer_table_from_m2(24 * 28, rng)
     t, X = _synthetic_batch(24 * 16, 2, rng)
-    kw = dict(
-        lat=21,
-        constit=["M2", "S2", "K1", "O1"],
-        infer=infer,
-        conf_int="MC",
-        MC_n=40,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 21,
+        "constit": ["M2", "S2", "K1", "O1"],
+        "infer": infer,
+        "conf_int": "MC",
+        "MC_n": 40,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     om = solve_many(t, X, **kw)
     one = solve(t, X[:, 0], **kw)
     idx = {n: i for i, n in enumerate(om.name)}
@@ -141,16 +144,16 @@ def test_solve_many_infer_mc_2d_finite_and_matches_solve():
         phase_offsets=(5.0, 4.0),
         approximate=False,
     )
-    kw = dict(
-        lat=10,
-        constit=["M2", "S2", "K1", "O1"],
-        infer=infer,
-        conf_int="MC",
-        MC_n=35,
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 10,
+        "constit": ["M2", "S2", "K1", "O1"],
+        "infer": infer,
+        "conf_int": "MC",
+        "MC_n": 35,
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     om = solve_many(t, U, V, **kw)
     for key in ("Lsmaj_ci", "Lsmin_ci", "theta_ci", "g_ci"):
         assert hasattr(om, key)
@@ -172,14 +175,14 @@ def test_solve_many_infer_linear_ci_gpu_matches_cpu():
     rng = np.random.default_rng(11)
     infer = _infer_table_from_m2(24 * 31, rng)
     t, X = _synthetic_batch(24 * 21, 3, rng)
-    kw = dict(
-        lat=21,
-        constit="auto",
-        infer=infer,
-        conf_int="linear",
-        epoch=EPOCH,
-        verbose=False,
-    )
+    kw = {
+        "lat": 21,
+        "constit": "auto",
+        "infer": infer,
+        "conf_int": "linear",
+        "epoch": EPOCH,
+        "verbose": False,
+    }
     cpu = solve_many(t, X, gpu=False, **kw)
     gpu = solve_many(t, X, gpu=True, **kw)
     order = [list(gpu.name).index(n) for n in cpu.name]
@@ -194,17 +197,29 @@ def test_solve_many_infer_linear_ci_gpu_matches_cpu():
         phase_offsets=(5.0, 4.0),
         approximate=False,
     )
-    kw2 = dict(
-        lat=10,
-        constit=["M2", "S2", "K1", "O1"],
-        infer=infer2,
-        conf_int="linear",
-        epoch=EPOCH,
-        verbose=False,
-    )
+    kw2 = {
+        "lat": 10,
+        "constit": ["M2", "S2", "K1", "O1"],
+        "infer": infer2,
+        "conf_int": "linear",
+        "epoch": EPOCH,
+        "verbose": False,
+    }
     cpu2 = solve_many(t, U, V, gpu=False, **kw2)
     gpu2 = solve_many(t, U, V, gpu=True, **kw2)
     order = [list(gpu2.name).index(n) for n in cpu2.name]
-    np.testing.assert_allclose(cpu2.Lsmaj_ci, gpu2.Lsmaj_ci[order], rtol=1e-5, atol=1e-8, equal_nan=True)
-    np.testing.assert_allclose(cpu2.g_ci, gpu2.g_ci[order], rtol=1e-5, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(
+        cpu2.Lsmaj_ci,
+        gpu2.Lsmaj_ci[order],
+        rtol=1e-5,
+        atol=1e-8,
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        cpu2.g_ci,
+        gpu2.g_ci[order],
+        rtol=1e-5,
+        atol=1e-6,
+        equal_nan=True,
+    )
     assert np.array_equal(np.isfinite(cpu2.Lsmaj_ci), np.isfinite(gpu2.Lsmaj_ci[order]))

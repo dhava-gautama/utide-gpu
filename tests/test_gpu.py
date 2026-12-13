@@ -80,10 +80,28 @@ def test_gpu_matches_cpu_2d():
     _assert_no_cpu_fallback(record)
     assert np.allclose(c0["Lsmaj"], c1["Lsmaj"], rtol=1e-5, atol=1e-8)
     assert np.allclose(c0["g"], c1["g"], rtol=1e-5, atol=1e-6)
-    assert np.allclose(c0["Lsmaj_ci"], c1["Lsmaj_ci"], rtol=1e-5, atol=1e-8, equal_nan=True)
-    assert np.allclose(c0["Lsmin_ci"], c1["Lsmin_ci"], rtol=1e-5, atol=1e-8, equal_nan=True)
+    assert np.allclose(
+        c0["Lsmaj_ci"],
+        c1["Lsmaj_ci"],
+        rtol=1e-5,
+        atol=1e-8,
+        equal_nan=True,
+    )
+    assert np.allclose(
+        c0["Lsmin_ci"],
+        c1["Lsmin_ci"],
+        rtol=1e-5,
+        atol=1e-8,
+        equal_nan=True,
+    )
     assert np.allclose(c0["g_ci"], c1["g_ci"], rtol=1e-5, atol=1e-6, equal_nan=True)
-    assert np.allclose(c0["theta_ci"], c1["theta_ci"], rtol=1e-5, atol=1e-6, equal_nan=True)
+    assert np.allclose(
+        c0["theta_ci"],
+        c1["theta_ci"],
+        rtol=1e-5,
+        atol=1e-6,
+        equal_nan=True,
+    )
     assert np.array_equal(np.isfinite(c0["Lsmaj_ci"]), np.isfinite(c1["Lsmaj_ci"]))
 
 
@@ -199,7 +217,11 @@ def test_gpu_infer_matches_cpu():
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         c1 = solve(t10, u10, gpu=True, **kw)
-    fallback = [w for w in record if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)]
+    fallback = [
+        w
+        for w in record
+        if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)
+    ]
     assert not fallback
     order = [list(c1["name"]).index(n) for n in c0["name"]]
     assert np.allclose(c0["A"], c1["A"][order], rtol=1e-10, atol=1e-12)
@@ -229,12 +251,12 @@ def test_gpu_prefilt_halves_m2_matches_cpu():
         warnings.simplefilter("always")
         c1 = solve(t, u, gpu=True, **kw)
     _assert_no_cpu_fallback(record)
-    by0 = {n: float(a) for n, a in zip(c0.name, c0.A)}
-    by1 = {n: float(a) for n, a in zip(c1.name, c1.A)}
+    by0 = {n: float(a) for n, a in zip(c0.name, c0.A, strict=False)}
+    by1 = {n: float(a) for n, a in zip(c1.name, c1.A, strict=False)}
     for name in by0:
         assert by1[name] == pytest.approx(by0[name], rel=1e-10, abs=1e-12)
     c_raw = solve(t, u, **{k: v for k, v in kw.items() if k != "prefilt"})
-    by_raw = {n: float(a) for n, a in zip(c_raw.name, c_raw.A)}
+    by_raw = {n: float(a) for n, a in zip(c_raw.name, c_raw.A, strict=False)}
     assert by0["M2"] == pytest.approx(by_raw["M2"] / 2.0, rel=1e-6)
 
 
@@ -377,7 +399,11 @@ def test_solve_many_gpu_ne_matches_cpu_8tide():
 
 
 def _assert_no_cpu_fallback(record):
-    fallback = [w for w in record if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)]
+    fallback = [
+        w
+        for w in record
+        if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)
+    ]
     assert not fallback
 
 
@@ -522,10 +548,26 @@ def test_gpu_shallow_and_reconstruct_constit():
     X = np.column_stack([u, 1.1 * u])
     om = solve_many(t, X, gpu=True, **kw)
     assert "M4" in list(om.name)
-    Hc = reconstruct_many(t, om, epoch=EPOCH, gpu=False, constit=["M2"], min_SNR=0, min_PE=0)
+    Hc = reconstruct_many(
+        t,
+        om,
+        epoch=EPOCH,
+        gpu=False,
+        constit=["M2"],
+        min_SNR=0,
+        min_PE=0,
+    )
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
-        Hg = reconstruct_many(t, om, epoch=EPOCH, gpu=True, constit=["M2"], min_SNR=0, min_PE=0)
+        Hg = reconstruct_many(
+            t,
+            om,
+            epoch=EPOCH,
+            gpu=True,
+            constit=["M2"],
+            min_SNR=0,
+            min_PE=0,
+        )
     _assert_no_cpu_fallback(record)
     assert np.allclose(Hc, Hg, rtol=1e-4, atol=1e-5)
 
@@ -578,7 +620,12 @@ def test_gpu_gappy_modes_match_cpu():
     X = X + 0.05 * rng.standard_normal(X.shape)
     for s in range(3):
         X[rng.choice(len(t), len(t) // 5, replace=False), s] = np.nan
-    kw = {"lat": 45, "constit": ["M2", "S2", "K1", "O1"], "epoch": EPOCH, "verbose": False}
+    kw = {
+        "lat": 45,
+        "constit": ["M2", "S2", "K1", "O1"],
+        "epoch": EPOCH,
+        "verbose": False,
+    }
     for mode in ("ne", "group", "auto"):
         cpu = solve_many(t, X, gpu=False, gappy=mode, **kw)
         with warnings.catch_warnings(record=True) as record:
@@ -653,6 +700,18 @@ def test_gpu_solve_many_linear_ci_1d_2d_matches_cpu():
         gpu2 = solve_many(t, U, V, gpu=True, **kw)
     _assert_no_cpu_fallback(record)
     order = [list(gpu2.name).index(n) for n in cpu2.name]
-    assert np.allclose(cpu2.Lsmaj_ci, gpu2.Lsmaj_ci[order], rtol=1e-5, atol=1e-8, equal_nan=True)
-    assert np.allclose(cpu2.g_ci, gpu2.g_ci[order], rtol=1e-5, atol=1e-6, equal_nan=True)
+    assert np.allclose(
+        cpu2.Lsmaj_ci,
+        gpu2.Lsmaj_ci[order],
+        rtol=1e-5,
+        atol=1e-8,
+        equal_nan=True,
+    )
+    assert np.allclose(
+        cpu2.g_ci,
+        gpu2.g_ci[order],
+        rtol=1e-5,
+        atol=1e-6,
+        equal_nan=True,
+    )
     assert np.array_equal(np.isfinite(cpu2.Lsmaj_ci), np.isfinite(gpu2.Lsmaj_ci[order]))

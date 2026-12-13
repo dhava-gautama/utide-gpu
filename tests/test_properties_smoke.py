@@ -18,16 +18,16 @@ _lat = 45.5
 _freq_cpd = 24 * ut_constants.const.freq
 _m2 = 48 - 1
 
-_SOLVE_KW = dict(
-    constit=["M2"],
-    phase="raw",
-    nodal=False,
-    trend=False,
-    method="ols",
-    conf_int="none",
-    verbose=False,
-    epoch="python",
-)
+_SOLVE_KW = {
+    "constit": ["M2"],
+    "phase": "raw",
+    "nodal": False,
+    "trend": False,
+    "method": "ols",
+    "conf_int": "none",
+    "verbose": False,
+    "epoch": "python",
+}
 
 
 @given(

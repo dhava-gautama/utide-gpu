@@ -848,7 +848,14 @@ def solve_many(
                 "single" if gpu_single else "double",
             )
         trend_col = None if not trend else xp.asarray((t - tref) / lor)
-        B = _pack_harmonic_basis(xp, E, trend_col, include_mean=True, etilp=etilp, etilm=etilm)
+        B = _pack_harmonic_basis(
+            xp,
+            E,
+            trend_col,
+            include_mean=True,
+            etilp=etilp,
+            etilm=etilm,
+        )
         _basis_cache_put(key, B)
         return B
 
@@ -1232,7 +1239,9 @@ def solve_many(
                 scols = np.asarray(scols)
                 rows = present[:, scols[0]]
                 if rows.all():
-                    packed = _mc_complete(scols, B) if do_mc else _linear_complete(scols, B)
+                    packed = (
+                        _mc_complete(scols, B) if do_mc else _linear_complete(scols, B)
+                    )
                     _assign_ci(scols, packed)
                     continue
                 kw_series = (
@@ -1243,7 +1252,13 @@ def solve_many(
                 if use_gpu:
                     rows_d = xp.asarray(rows)
                     B_g = B[rows_d]
-                    ci_extra = _device_linear_ci_host(xp, asnumpy, B_g, M[:, scols], twodim)
+                    ci_extra = _device_linear_ci_host(
+                        xp,
+                        asnumpy,
+                        B_g,
+                        M[:, scols],
+                        twodim,
+                    )
                     tin_r = tin[rows]
                     t_r = t[rows]
                     if do_mc:
@@ -1279,7 +1294,11 @@ def solve_many(
                             tin=tin_r,
                             t=t_r,
                             nrlzn=MC_n,
-                            **{k: v for k, v in kw_series.items() if k not in ("tin", "t")},
+                            **{
+                                k: v
+                                for k, v in kw_series.items()
+                                if k not in ("tin", "t")
+                            },
                         )
                     else:
                         kw_lin = {**ci_base_kw, "tin": tin_r, "t": t_r}
@@ -1353,7 +1372,11 @@ def solve_many(
             gappy = valid[~full_ok]
 
             if complete.size:
-                packed = _mc_complete(complete, B) if do_mc else _linear_complete(complete, B)
+                packed = (
+                    _mc_complete(complete, B)
+                    if do_mc
+                    else _linear_complete(complete, B)
+                )
                 _assign_ci(complete, packed)
 
             if gappy.size:
@@ -1615,14 +1638,27 @@ def _solv1(tin, uin, vin, lat, **opts):
             E = _make_E()
             xraw_solve = xp.asarray(xraw, dtype=E.dtype) if use_gpu else xraw
             etilp, etilm = _infer_pair()
-            B = _pack_harmonic_basis(xp, E, trend_col, include_mean=True, etilp=etilp, etilm=etilm)
+            B = _pack_harmonic_basis(
+                xp,
+                E,
+                trend_col,
+                include_mean=True,
+                etilp=etilp,
+                etilm=etilm,
+            )
             m = _complete_ols(xp, B, xraw_solve, use_ne=bool(use_gpu))
         # Weights unused when conf_int=none (nodiagn); skip an nt-length host fill.
         W = np.ones(nt, dtype=np.float64) if need_residual_host else _ONES1
         m = asnumpy(m)
         if ols_gpu and need_residual_host:
             if opt["conf_int"]:
-                ci_extra = _device_linear_ci_host(xp, asnumpy, B, m.reshape(-1, 1), twodim)
+                ci_extra = _device_linear_ci_host(
+                    xp,
+                    asnumpy,
+                    B,
+                    m.reshape(-1, 1),
+                    twodim,
+                )
             else:
                 ci_extra = {"xmod": _device_xmod_host(xp, asnumpy, B, m, twodim)}
             B = None
@@ -1635,7 +1671,14 @@ def _solv1(tin, uin, vin, lat, **opts):
         # GPU (B is already a device array). Host only coefficients and weights.
         E = _make_E()
         etilp, etilm = _infer_pair()
-        B = _pack_harmonic_basis(xp, E, trend_col, include_mean=True, etilp=etilp, etilm=etilm)
+        B = _pack_harmonic_basis(
+            xp,
+            E,
+            trend_col,
+            include_mean=True,
+            etilp=etilp,
+            etilm=etilm,
+        )
         rf = robustfit(B, xp.asarray(xraw, dtype=B.dtype), **opt.newopts.robust_kw)
         m = asnumpy(rf.b)
         W = asnumpy(rf.w)
@@ -1647,7 +1690,14 @@ def _solv1(tin, uin, vin, lat, **opts):
         if need_residual_host:
             if opt["conf_int"]:
                 w_kw = {} if ols_like_w else {"W": xp.asarray(W, dtype=B.real.dtype)}
-                ci_extra = _device_linear_ci_host(xp, asnumpy, B, m.reshape(-1, 1), twodim, **w_kw)
+                ci_extra = _device_linear_ci_host(
+                    xp,
+                    asnumpy,
+                    B,
+                    m.reshape(-1, 1),
+                    twodim,
+                    **w_kw,
+                )
                 B = None
             else:
                 ci_extra = {"xmod": _device_xmod_host(xp, asnumpy, B, m, twodim)}
@@ -1657,7 +1707,14 @@ def _solv1(tin, uin, vin, lat, **opts):
     else:
         E = _make_E()
         etilp, etilm = _infer_pair()
-        B = _pack_harmonic_basis(xp, E, trend_col, include_mean=True, etilp=etilp, etilm=etilm)
+        B = _pack_harmonic_basis(
+            xp,
+            E,
+            trend_col,
+            include_mean=True,
+            etilp=etilp,
+            etilm=etilm,
+        )
         rf = robustfit(B, xraw, **opt.newopts.robust_kw)
         m = rf.b
         W = rf.w
@@ -1889,7 +1946,9 @@ def _times_equally_spaced(tin):
     # ``arange/24`` is uniform but ``span == dt0*(n-1)`` fails by a few ulps,
     # so the exact-identity check would always fall through to a full ``diff``.
     scale = max(abs(span), abs(expected), abs(dt0), 1.0)
-    if dt0 != 0.0 and abs(span - expected) <= (4 * n * np.finfo(np.float64).eps * scale):
+    if dt0 != 0.0 and abs(span - expected) <= (
+        4 * n * np.finfo(np.float64).eps * scale
+    ):
         step = max(1, n >> 8)
         idx = np.arange(0, n, step)
         pred = tin[0] + idx * dt0
@@ -1929,7 +1988,10 @@ def _slvinit(tin, uin, vin, lat, **opts):
         and isinstance(uin, np.ndarray)
         and not np.ma.isMaskedArray(tin)
         and not np.ma.isMaskedArray(uin)
-        and (vin is None or (isinstance(vin, np.ndarray) and not np.ma.isMaskedArray(vin)))
+        and (
+            vin is None
+            or (isinstance(vin, np.ndarray) and not np.ma.isMaskedArray(vin))
+        )
         and tin.dtype.kind in "if"
         and uin.dtype.kind in "if"
     )
@@ -1942,7 +2004,9 @@ def _slvinit(tin, uin, vin, lat, **opts):
         vr = True
         vin_f = vin
         if vin is not None:
-            vin_f = vin if vin.dtype == np.float64 else np.asarray(vin, dtype=np.float64)
+            vin_f = (
+                vin if vin.dtype == np.float64 else np.asarray(vin, dtype=np.float64)
+            )
             vr = _finite_minmax(vin_f) is not None
         if tr is not None and ur is not None and vr:
             tmin, tmax = tr

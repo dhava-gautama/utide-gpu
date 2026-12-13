@@ -53,7 +53,11 @@ def compressed_normal_gram(A: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return A[mask].conj().T @ A[mask]
 
 
-def lstsq_normal_equation_residual(A: np.ndarray, b: np.ndarray, x: np.ndarray | None = None) -> np.ndarray:
+def lstsq_normal_equation_residual(
+    A: np.ndarray,
+    b: np.ndarray,
+    x: np.ndarray | None = None,
+) -> np.ndarray:
     """``A.conj().T @ (b - A x)``; zero when ``x`` comes from ``numpy.linalg.lstsq``."""
     if x is None:
         x, *_ = np.linalg.lstsq(A, b, rcond=None)

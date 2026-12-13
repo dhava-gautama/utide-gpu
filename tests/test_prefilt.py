@@ -53,36 +53,36 @@ def test_ut_E_prefilt_scales_columns():
 
 
 def test_solve_prefilt_halves_amplitudes():
-    kw = dict(
-        lat=45.0,
-        constit=["M2", "S2"],
-        conf_int="none",
-        epoch=EPOCH,
-        verbose=False,
-        trend=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2", "S2"],
+        "conf_int": "none",
+        "epoch": EPOCH,
+        "verbose": False,
+        "trend": False,
+    }
     c0 = solve(t, u, **kw)
     c1 = solve(t, u, prefilt=_flat_prefilt(2.0), **kw)
-    by0 = {n: a for n, a in zip(c0.name, c0.A)}
-    by1 = {n: a for n, a in zip(c1.name, c1.A)}
+    by0 = dict(zip(c0.name, c0.A, strict=False))
+    by1 = dict(zip(c1.name, c1.A, strict=False))
     for name in ("M2", "S2"):
         assert by1[name] == pytest.approx(by0[name] / 2.0, rel=1e-6)
 
 
 def test_solve_many_prefilt_matches_solve():
-    kw = dict(
-        lat=45.0,
-        constit=["M2", "S2"],
-        conf_int="none",
-        epoch=EPOCH,
-        verbose=False,
-        trend=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2", "S2"],
+        "conf_int": "none",
+        "epoch": EPOCH,
+        "verbose": False,
+        "trend": False,
+        "gpu": False,
+    }
     pf = _flat_prefilt(2.0)
     c = solve(t, u, prefilt=pf, **{k: v for k, v in kw.items() if k != "gpu"})
     cm = solve_many(t, u[:, None], prefilt=pf, **kw)
-    by = {n: a for n, a in zip(c.name, c.A)}
+    by = dict(zip(c.name, c.A, strict=False))
     for i, name in enumerate(cm.name):
         assert cm.A[i, 0] == pytest.approx(by[name], rel=1e-6, abs=1e-8)
 
@@ -105,17 +105,17 @@ def test_solve_invalid_prefilt_raises():
 @settings(max_examples=15, deadline=None)
 def test_solve_prefilt_one_constit_scales_A(scale):
     """P>1 enlarges the basis column → fitted A shrinks (~1/P) and stays finite ≥0."""
-    kw = dict(
-        lat=45.0,
-        constit=["M2"],
-        conf_int="none",
-        epoch=EPOCH,
-        verbose=False,
-        trend=False,
-    )
+    kw = {
+        "lat": 45.0,
+        "constit": ["M2"],
+        "conf_int": "none",
+        "epoch": EPOCH,
+        "verbose": False,
+        "trend": False,
+    }
     c0 = solve(t, u, **kw)
     c1 = solve(t, u, prefilt=_flat_prefilt(scale), **kw)
-    a0 = float(dict(zip(c0.name, c0.A))["M2"])
-    a1 = float(dict(zip(c1.name, c1.A))["M2"])
+    a0 = float(dict(zip(c0.name, c0.A, strict=False))["M2"])
+    a1 = float(dict(zip(c1.name, c1.A, strict=False))["M2"])
     assert np.isfinite(a1) and a1 >= 0.0
     assert a1 < a0 or np.isclose(a1, a0 / scale, rtol=1e-5)

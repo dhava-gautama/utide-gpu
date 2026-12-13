@@ -131,7 +131,9 @@ def make_infer_config(
         raise ValueError("pass only one of preset= or table=, not both")
     if preset is not None:
         if any(x is not None for x in sequence_args):
-            raise ValueError("pass either preset= or the name/ratio sequences, not both")
+            raise ValueError(
+                "pass either preset= or the name/ratio sequences, not both",
+            )
         table = _table_from_preset(preset)
 
     if table is not None:
@@ -166,7 +168,9 @@ def make_infer_config(
     if len(reference_names) != nI:
         raise ValueError("inferred_names and reference_names must have the same length")
     if amp_ratios is None or phase_offsets is None:
-        raise ValueError("amp_ratios and phase_offsets are required when table is omitted")
+        raise ValueError(
+            "amp_ratios and phase_offsets are required when table is omitted",
+        )
     n_ar = len(amp_ratios)
     n_ph = len(phase_offsets)
     if n_ar != n_ph or n_ar not in (nI, 2 * nI):

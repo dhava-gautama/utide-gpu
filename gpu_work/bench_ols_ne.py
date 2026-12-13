@@ -8,15 +8,15 @@ import numpy as np
 CONSTIT = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
 EPOCH = "2000-01-01"
 LAT = 45.0
-KW = dict(
-    constit=CONSTIT,
-    trend=True,
-    nodal=True,
-    epoch=EPOCH,
-    conf_int="none",
-    verbose=False,
-    method="ols",
-)
+KW = {
+    "constit": CONSTIT,
+    "trend": True,
+    "nodal": True,
+    "epoch": EPOCH,
+    "conf_int": "none",
+    "verbose": False,
+    "method": "ols",
+}
 NT = 87600
 
 
@@ -97,7 +97,12 @@ def main():
         optp["infer"],
         shallow=optp.newopts.shallow,
     )
-    ngflgs = [optp["nodsatlint"], optp["nodsatnone"], optp["gwchlint"], optp["gwchnone"]]
+    ngflgs = [
+        optp["nodsatlint"],
+        optp["nodsatnone"],
+        optp["gwchlint"],
+        optp["gwchnone"],
+    ]
     t_dev = xp.asarray(t_arr)
 
     def ms_stage(fn, n=5):
@@ -129,7 +134,7 @@ def main():
             E.conj(),
             xp.ones((NT, 1), dtype=E.real.dtype),
             xp.asarray((t_arr - tref) / lor)[:, None].astype(E.real.dtype),
-        )
+        ),
     )
     xraw = xp.asarray(u_arr, dtype=B.dtype)
     print("B shape", tuple(int(x) for x in B.shape), B.dtype)
@@ -158,7 +163,14 @@ def main():
     print(f"gram/rhs from_E p50={p50:.2f} p95={p95:.2f} ms")
 
     def f_from_E():
-        return _complete_ols_from_E(xp, E, xraw, trend_col=tau, include_mean=True, use_ne=True)
+        return _complete_ols_from_E(
+            xp,
+            E,
+            xraw,
+            trend_col=tau,
+            include_mean=True,
+            use_ne=True,
+        )
 
     f_from_E()
     sync()

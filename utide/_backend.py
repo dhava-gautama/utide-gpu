@@ -190,7 +190,9 @@ def energy_noise(xp, twodim, coef):
     if twodim:
         E = xp.asarray(coef["Lsmaj"]) ** 2 + xp.asarray(coef["Lsmin"]) ** 2
         if "Lsmaj_ci" in coef and "Lsmin_ci" in coef:
-            N = (xp.asarray(coef["Lsmaj_ci"]) / 1.96) ** 2 + (xp.asarray(coef["Lsmin_ci"]) / 1.96) ** 2
+            N = (xp.asarray(coef["Lsmaj_ci"]) / 1.96) ** 2 + (
+                xp.asarray(coef["Lsmin_ci"]) / 1.96
+            ) ** 2
         else:
             N = None
     else:

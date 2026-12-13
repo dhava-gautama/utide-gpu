@@ -14,15 +14,15 @@ EPOCH = "2000-01-01"
 LAT = 45.0
 NT_1Y = 8760
 REPS = 8
-KW = dict(
-    lat=LAT,
-    constit=CONSTIT,
-    trend=True,
-    nodal=True,
-    epoch=EPOCH,
-    conf_int="none",
-    verbose=False,
-)
+KW = {
+    "lat": LAT,
+    "constit": CONSTIT,
+    "trend": True,
+    "nodal": True,
+    "epoch": EPOCH,
+    "conf_int": "none",
+    "verbose": False,
+}
 
 
 def synth(nt, S, seed=7):
@@ -135,7 +135,7 @@ def main():
             32 / p50_loop32,
             1.0,
             "",
-        )
+        ),
     )
 
     # optional CPU solve_many S=256
@@ -151,7 +151,7 @@ def main():
                 256 / p50_cpu256,
                 (256 * per_series_loop) / p50_cpu256,
                 "",
-            )
+            ),
         )
 
     def speedup_vs_loop(S, p50_sm):
@@ -166,7 +166,12 @@ def main():
         if err and "out of memory" in err.lower():
             chunk = max(256, S // 4)
             while chunk >= 64:
-                p50, p95, err2 = bench_solve_many(S, gpu=True, gpu_precision="double", chunk_size=chunk)
+                p50, p95, err2 = bench_solve_many(
+                    S,
+                    gpu=True,
+                    gpu_precision="double",
+                    chunk_size=chunk,
+                )
                 if p50 is not None:
                     note = f"chunk={chunk}"
                     break
@@ -186,7 +191,7 @@ def main():
                     S / p50,
                     speedup_vs_loop(S, p50),
                     note,
-                )
+                ),
             )
 
     # Accuracy FP64 GPU vs CPU solve_many S=32
@@ -205,7 +210,12 @@ def main():
                 chunk = max(512, S // 4)
                 p50, p95, err2 = None, None, err
                 while chunk >= 128:
-                    p50, p95, err2 = bench_solve_many(S, gpu=True, gpu_precision="single", chunk_size=chunk)
+                    p50, p95, err2 = bench_solve_many(
+                        S,
+                        gpu=True,
+                        gpu_precision="single",
+                        chunk_size=chunk,
+                    )
                     if p50 is not None:
                         note = f"chunk={chunk}"
                         break
@@ -231,7 +241,7 @@ def main():
                 S / p50,
                 speedup_vs_loop(S, p50),
                 note,
-            )
+            ),
         )
 
     # Single-series 10y hourly
@@ -257,32 +267,42 @@ def main():
             lat_ratio,
             lat_ratio,
             "latency speedup cpu/gpu p50",
-        )
+        ),
     )
 
-    print("\n| Case | S | prec | p50 [s] | p95 [s] | throughput [series/s] | vs loop | note |")
-    print("|------|--:|------|--------:|--------:|----------------------:|--------:|------|")
+    print(
+        "\n| Case | S | prec | p50 [s] | p95 [s] | throughput [series/s] | vs loop | note |",
+    )
+    print(
+        "|------|--:|------|--------:|--------:|----------------------:|--------:|------|",
+    )
     for r in rows:
         case, S, prec, p50, p95, thr, sp, note = r
         if isinstance(p50, str):
-            print(f"| {case} | {S} | {prec} | {p50} | {p95} | {thr:.1f}× | {sp:.1f}× | {note} |")
+            print(
+                f"| {case} | {S} | {prec} | {p50} | {p95} | {thr:.1f}× | {sp:.1f}× | {note} |",
+            )
         else:
-            print(f"| {case} | {S} | {prec} | {p50:.4f} | {p95:.4f} | {thr:.1f} | {sp:.1f}× | {note} |")
+            print(
+                f"| {case} | {S} | {prec} | {p50:.4f} | {p95:.4f} | {thr:.1f} | {sp:.1f}× | {note} |",
+            )
 
     # Targets
     best_thr = max(r[5] for r in rows if isinstance(r[5], (int, float)) and r[5] > 10)
-    thr_met = 300 <= best_thr <= 1000 or best_thr >= 300
     thr_str = "MET" if best_thr >= 300 else "NOT MET"
-    lat_met = lat_ratio >= 500
-    lat_str = "MET" if lat_ratio >= 500 else ("PARTIAL" if lat_ratio >= 100 else "NOT MET")
+    lat_str = (
+        "MET" if lat_ratio >= 500 else ("PARTIAL" if lat_ratio >= 100 else "NOT MET")
+    )
     if lat_ratio > 1500:
         lat_str = "EXCEEDS upper bound (>1500×)"
 
     print(f"\nBest batched throughput (series/s): {best_thr:.1f}")
     print(
-        f"300–1000× throughput target (vs loop extrapolation): {thr_str} (best speedup vs loop: {max(r[6] for r in rows if isinstance(r[6], (int, float))):.1f}×)"
+        f"300–1000× throughput target (vs loop extrapolation): {thr_str} (best speedup vs loop: {max(r[6] for r in rows if isinstance(r[6], (int, float))):.1f}×)",
     )
-    print(f"500–1500× latency target (10y solve cpu/gpu p50): {lat_str} ({lat_ratio:.1f}×)")
+    print(
+        f"500–1500× latency target (10y solve cpu/gpu p50): {lat_str} ({lat_ratio:.1f}×)",
+    )
     print(f"Loop per-series p50: {per_series_loop * 1000:.2f} ms")
 
 

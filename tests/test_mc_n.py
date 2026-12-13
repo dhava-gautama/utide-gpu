@@ -15,22 +15,25 @@ const = ut_constants.const
 amps = [1.0, 0.5, 0.6, 0.1]
 names = ["M2", "S2", "K1", "O1"]
 cpds = [24 * const.freq[constit_index_dict[name]] for name in names]
-tide = sum(amp * np.cos(2 * np.pi * (time - tref) * cpd) for amp, cpd in zip(amps, cpds, strict=False))
+tide = sum(
+    amp * np.cos(2 * np.pi * (time - tref) * cpd)
+    for amp, cpd in zip(amps, cpds, strict=False)
+)
 np.random.seed(1234)
 time_series = tide + 1e-3 * np.random.randn(len(time))
 
-_MC_KW = dict(
-    constit=names,
-    order_constit="frequency",
-    phase="raw",
-    nodal=False,
-    trend=False,
-    method="ols",
-    conf_int="MC",
-    Rayleigh_min=0.95,
-    epoch="python",
-    verbose=False,
-)
+_MC_KW = {
+    "constit": names,
+    "order_constit": "frequency",
+    "phase": "raw",
+    "nodal": False,
+    "trend": False,
+    "method": "ols",
+    "conf_int": "MC",
+    "Rayleigh_min": 0.95,
+    "epoch": "python",
+    "verbose": False,
+}
 
 
 def _assert_finite_mc_cis(coef):

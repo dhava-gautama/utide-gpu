@@ -95,7 +95,11 @@ def plot_diagnostics(
             fs_cph = 1.0 / (dt_days * 24.0) if dt_days > 0 else 1.0
         if good.sum() > 4 and fs_cph:
             f0, p0 = signal.welch(obs[good], fs=fs_cph, nperseg=min(256, good.sum()))
-            f1, p1 = signal.welch(residual[good], fs=fs_cph, nperseg=min(256, good.sum()))
+            f1, p1 = signal.welch(
+                residual[good],
+                fs=fs_cph,
+                nperseg=min(256, good.sum()),
+            )
             ax2.semilogy(f0, p0, label="obs")
             ax2.semilogy(f1, p1, label="residual")
             ax2.set_xlabel("frequency (cph)")

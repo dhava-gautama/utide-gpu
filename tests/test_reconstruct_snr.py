@@ -155,8 +155,24 @@ def test_reconstruct_many_gpu_cpu_constit_parity():
         verbose=False,
         conf_int="none",
     )
-    Hc = reconstruct_many(t, om, epoch=EPOCH, gpu=False, constit=["M2"], min_SNR=0, min_PE=0)
-    Hg = reconstruct_many(t, om, epoch=EPOCH, gpu=True, constit=["M2"], min_SNR=0, min_PE=0)
+    Hc = reconstruct_many(
+        t,
+        om,
+        epoch=EPOCH,
+        gpu=False,
+        constit=["M2"],
+        min_SNR=0,
+        min_PE=0,
+    )
+    Hg = reconstruct_many(
+        t,
+        om,
+        epoch=EPOCH,
+        gpu=True,
+        constit=["M2"],
+        min_SNR=0,
+        min_PE=0,
+    )
     del cupy
     np.testing.assert_allclose(Hc, Hg, rtol=1e-4, atol=1e-5)
 
@@ -173,7 +189,15 @@ def test_reconstruct_constit_subset_matches_min_snr0():
         epoch=EPOCH,
         verbose=False,
     )
-    h_m2 = reconstruct(t, coef, epoch=EPOCH, constit=["M2"], min_SNR=0, min_PE=0, verbose=False)
+    h_m2 = reconstruct(
+        t,
+        coef,
+        epoch=EPOCH,
+        constit=["M2"],
+        min_SNR=0,
+        min_PE=0,
+        verbose=False,
+    )
     names = list(coef.name)
     keep = np.array([n == "M2" for n in names])
     sub = Bunch(aux=coef.aux)
@@ -204,7 +228,15 @@ def test_reconstruct_constit_subset_matches_min_snr0():
         verbose=False,
         conf_int="none",
     )
-    H = reconstruct_many(t, om, epoch=EPOCH, gpu=False, constit=["M2"], min_SNR=0, min_PE=0)
+    H = reconstruct_many(
+        t,
+        om,
+        epoch=EPOCH,
+        gpu=False,
+        constit=["M2"],
+        min_SNR=0,
+        min_PE=0,
+    )
     for s in range(2):
         c = solve(
             t,
@@ -216,5 +248,13 @@ def test_reconstruct_constit_subset_matches_min_snr0():
             epoch=EPOCH,
             verbose=False,
         )
-        h_s = reconstruct(t, c, epoch=EPOCH, constit=["M2"], min_SNR=0, min_PE=0, verbose=False)
+        h_s = reconstruct(
+            t,
+            c,
+            epoch=EPOCH,
+            constit=["M2"],
+            min_SNR=0,
+            min_PE=0,
+            verbose=False,
+        )
         np.testing.assert_allclose(H[:, s], h_s.h, rtol=1e-8, atol=1e-7)

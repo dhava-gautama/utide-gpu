@@ -27,7 +27,16 @@ def main() -> None:
     lat = 45.0
     ng = [0, 1, 0, 0]
 
-    E_np = ut_E_xp(np, t, tref, cnstit.NR.frq, cnstit.NR.lind, lat, ng, tab=get_tables(np))
+    E_np = ut_E_xp(
+        np,
+        t,
+        tref,
+        cnstit.NR.frq,
+        cnstit.NR.lind,
+        lat,
+        ng,
+        tab=get_tables(np),
+    )
     print(f"numpy self: max|E|= {np.max(np.abs(E_np)):.6g}")
 
     if cp is None:

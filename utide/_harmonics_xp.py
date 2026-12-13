@@ -349,7 +349,7 @@ def _lind_with_parents(lind_h, tab):
     if not np.isin(lind_h, tab.sh_k_host).any():
         return lind_h, False
     k_to_row = {int(k): i for i, k in enumerate(tab.sh_k_host)}
-    have = set(int(x) for x in lind_h)
+    have = {int(x) for x in lind_h}
     extra = []
     for k in lind_h:
         row = k_to_row.get(int(k))
@@ -426,7 +426,10 @@ def _eval_fuv_fused(xp, tt, lat, tab, pack):
     if ntt <= 1:
         return None
     tt = xp.ascontiguousarray(tt, dtype=xp.float64)
-    rr = xp.ascontiguousarray(_amprat_from(xp, pack.amprat, pack.ilatfac, lat), dtype=xp.float64)
+    rr = xp.ascontiguousarray(
+        _amprat_from(xp, pack.amprat, pack.ilatfac, lat),
+        dtype=xp.float64,
+    )
     F = xp.empty((ntt, pack.nc), dtype=xp.float64)
     U = xp.empty_like(F)
     V = xp.empty_like(F)
@@ -648,12 +651,25 @@ def ut_ols_rhs_packed_xp(xp, Er, Ei, X, trend_col=None, include_mean=True):
     )
     if use_kernel:
         x_re = xp.ascontiguousarray(Xv, dtype=xp.float64)
-        tau = xp.ascontiguousarray(xp.reshape(trend_col, (nt,)), dtype=xp.float64) if has_trend else x_re
+        tau = (
+            xp.ascontiguousarray(xp.reshape(trend_col, (nt,)), dtype=xp.float64)
+            if has_trend
+            else x_re
+        )
         rhs_re = xp.zeros((nm,), dtype=xp.float64)
         rhs_im = xp.zeros((nm,), dtype=xp.float64)
         Er_c = xp.ascontiguousarray(Er, dtype=xp.float64)
         Ei_c = xp.ascontiguousarray(Ei, dtype=xp.float64)
-        ut_ols_rhs_launch(Er_c, Ei_c, x_re, tau, include_mean, has_trend, rhs_re, rhs_im)
+        ut_ols_rhs_launch(
+            Er_c,
+            Ei_c,
+            x_re,
+            tau,
+            include_mean,
+            has_trend,
+            rhs_re,
+            rhs_im,
+        )
         rhs = rhs_re + 1j * rhs_im
         return rhs
 
@@ -758,7 +774,10 @@ def ut_ols_gram_rhs_xp(
     )
     if can_fuse:
         pack = _tables_pack(tab, need_h)
-        rr = xp.ascontiguousarray(_amprat_from(xp, pack.amprat, pack.ilatfac, lat), dtype=xp.float64)
+        rr = xp.ascontiguousarray(
+            _amprat_from(xp, pack.amprat, pack.ilatfac, lat),
+            dtype=xp.float64,
+        )
         nm = 2 * nc + include_mean + int(has_trend)
         G_re = xp.zeros((nm, nm), dtype=xp.float64)
         G_im = xp.zeros((nm, nm), dtype=xp.float64)
@@ -920,7 +939,18 @@ def _apply_prefilt(xp, E, frq, prefilt):
     return E * xp.asarray(P, dtype=E.dtype)[None, :]
 
 
-def ut_E_xp(xp, t, tref, frq, lind, lat, ngflgs, tab=None, precision="double", prefilt=None):
+def ut_E_xp(
+    xp,
+    t,
+    tref,
+    frq,
+    lind,
+    lat,
+    ngflgs,
+    tab=None,
+    precision="double",
+    prefilt=None,
+):
     """Complex exponential basis on the chosen backend (see module docstring).
 
     ``precision='single'`` uses the mixed-precision path (FP64 astronomical

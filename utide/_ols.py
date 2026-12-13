@@ -13,7 +13,14 @@ from ._harmonics_xp import (
 )
 
 
-def _pack_harmonic_basis(xp, E, trend_col=None, include_mean=True, etilp=None, etilm=None):
+def _pack_harmonic_basis(
+    xp,
+    E,
+    trend_col=None,
+    include_mean=True,
+    etilp=None,
+    etilm=None,
+):
     """``B = [E, conj(E), (etilp, conj(etilm)), (ones), (trend)]`` when CI/infer/robust need ``B``."""
     parts = [E, E.conj()]
     if etilp is not None:

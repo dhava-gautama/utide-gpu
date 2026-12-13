@@ -50,15 +50,15 @@ def test_solve_many_infer_matches_solve_loop():
     )
     nt = 24 * 14
     t, X = _synthetic_batch(nt, 4, rng)
-    kw = dict(
-        lat=21,
-        constit="auto",
-        infer=infer,
-        conf_int="none",
-        epoch=EPOCH,
-        verbose=False,
-        gpu=False,
-    )
+    kw = {
+        "lat": 21,
+        "constit": "auto",
+        "infer": infer,
+        "conf_int": "none",
+        "epoch": EPOCH,
+        "verbose": False,
+        "gpu": False,
+    }
     om = solve_many(t, X, **kw)
     loop = [solve(t, X[:, s], **kw) for s in range(X.shape[1])]
     idx_many = {n: i for i, n in enumerate(om.name)}
@@ -90,21 +90,25 @@ def test_solve_many_gpu_infer_no_fallback():
     u = np.cos(2 * np.pi * t / 12.42)
     X = np.column_stack([u, u + 0.02])
     infer = make_infer_config(table=[("S2", "M2", 0.4, 10.0)])
-    kw = dict(
-        lat=45,
-        constit=["M2", "K1", "O1"],
-        infer=infer,
-        conf_int="none",
-        epoch=EPOCH,
-        verbose=False,
-    )
+    kw = {
+        "lat": 45,
+        "constit": ["M2", "K1", "O1"],
+        "infer": infer,
+        "conf_int": "none",
+        "epoch": EPOCH,
+        "verbose": False,
+    }
     c_cpu = solve_many(t, X, gpu=False, **kw)
     if not gpu_available():
         pytest.skip("no GPU")
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         c_gpu = solve_many(t, X, gpu=True, **kw)
-    fallback = [w for w in record if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)]
+    fallback = [
+        w
+        for w in record
+        if issubclass(w.category, UserWarning) and "CPU fallback" in str(w.message)
+    ]
     assert not fallback
     idx = {n: i for i, n in enumerate(c_cpu.name)}
     for j, n in enumerate(c_gpu.name):

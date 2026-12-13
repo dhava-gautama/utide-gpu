@@ -304,7 +304,10 @@ def reconstruct_many(
         keep = np.asarray(keep, dtype=int)
         ap, am = ap[keep], am[keep]
         frq, lind = frq[keep], lind[keep]
-    elif (min_SNR == 0 and min_PE == 0) or not _batched_coef_has_diagnostics(coefs, twodim):
+    elif (min_SNR == 0 and min_PE == 0) or not _batched_coef_has_diagnostics(
+        coefs,
+        twodim,
+    ):
         pass
     else:
         ap, am = _apply_snr_pe_mask(ap, am, coefs, twodim, min_SNR, min_PE)

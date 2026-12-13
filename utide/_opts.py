@@ -10,7 +10,9 @@ def validate_shallow(shallow):
     if shallow is None or shallow == () or shallow == []:
         return None
     if isinstance(shallow, str):
-        raise ValueError("shallow must be a sequence of constituent names, not a string")
+        raise ValueError(
+            "shallow must be a sequence of constituent names, not a string",
+        )
     try:
         names = list(shallow)
     except TypeError as err:
@@ -108,7 +110,9 @@ def validate_constit(constit):
     try:
         names = list(constit)
     except TypeError as err:
-        raise ValueError("constit must be 'auto' or a sequence of constituent names") from err
+        raise ValueError(
+            "constit must be 'auto' or a sequence of constituent names",
+        ) from err
     if not names:
         raise ValueError("constit sequence must be non-empty")
     out = []
@@ -121,7 +125,10 @@ def validate_constit(constit):
 
 
 def _validate_finite_nonneg(name, value):
-    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+    if isinstance(value, bool) or not isinstance(
+        value,
+        (int, float, np.integer, np.floating),
+    ):
         raise ValueError(f"{name} must be a finite non-negative number")
     value = float(value)
     if not np.isfinite(value) or value < 0:
@@ -146,7 +153,9 @@ def validate_reconstruct_constit(constit):
     if constit is None:
         return None
     if isinstance(constit, str):
-        raise ValueError("constit must be a sequence of constituent names, not a string")
+        raise ValueError(
+            "constit must be a sequence of constituent names, not a string",
+        )
     return validate_constit(constit)
 
 
@@ -158,7 +167,9 @@ def validate_epoch(epoch):
     try:
         _epoch_offset(epoch)
     except (TypeError, ValueError) as err:
-        raise ValueError("epoch must be None, 'python', 'matlab', or a date/datetime") from err
+        raise ValueError(
+            "epoch must be None, 'python', 'matlab', or a date/datetime",
+        ) from err
     return epoch
 
 
@@ -179,7 +190,10 @@ def validate_verbose(verbose):
 
 
 def validate_lat_bin(lat_bin):
-    if isinstance(lat_bin, bool) or not isinstance(lat_bin, (int, float, np.integer, np.floating)):
+    if isinstance(lat_bin, bool) or not isinstance(
+        lat_bin,
+        (int, float, np.integer, np.floating),
+    ):
         raise ValueError("lat_bin must be a finite positive number")
     lat_bin = float(lat_bin)
     if not np.isfinite(lat_bin) or lat_bin <= 0:
@@ -215,7 +229,9 @@ def validate_prefilt(prefilt):
     if prefilt is None or prefilt == [] or prefilt == () or prefilt == {}:
         return None
     if not hasattr(prefilt, "keys"):
-        raise ValueError("prefilt must be None or a mapping with keys P, frq, rng (MATLAB UTide PreFilt)")
+        raise ValueError(
+            "prefilt must be None or a mapping with keys P, frq, rng (MATLAB UTide PreFilt)",
+        )
     keys = set(prefilt.keys())
     required = {"P", "frq", "rng"}
     if not required <= keys:

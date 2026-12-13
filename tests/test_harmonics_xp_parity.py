@@ -87,7 +87,10 @@ def test_numpy_ols_gram_rhs_does_not_need_cuda():
     t, tref, lind, frq, lat = _case()
     X = np.sin(t)
     tau = t - tref
-    assert ut_ols_gram_rhs_xp(np, t, tref, frq, lind, lat, [0, 0, 0, 0], X, trend_col=tau) is None
+    assert (
+        ut_ols_gram_rhs_xp(np, t, tref, frq, lind, lat, [0, 0, 0, 0], X, trend_col=tau)
+        is None
+    )
 
 
 def test_packed_rhs_matches_complex_E():

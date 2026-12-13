@@ -12,16 +12,16 @@ CONSTIT = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
 EPOCH = "2000-01-01"
 LAT = 45.0
 LOR = 24.0
-KW = dict(
-    constit=CONSTIT,
-    trend=True,
-    nodal=True,
-    epoch=EPOCH,
-    conf_int="none",
-    verbose=False,
-    method="ols",
-    gpu_precision="double",
-)
+KW = {
+    "constit": CONSTIT,
+    "trend": True,
+    "nodal": True,
+    "epoch": EPOCH,
+    "conf_int": "none",
+    "verbose": False,
+    "method": "ols",
+    "gpu_precision": "double",
+}
 
 
 def synth(nt, seed=7):
@@ -116,7 +116,14 @@ def profile_stages(nt, gpu=True):
         trend_col = xp.asarray((t_arr - tref) / lor, dtype=E.real.dtype)
     xraw = u_arr
     xraw_solve = xp.asarray(xraw, dtype=E.dtype) if use_gpu else xraw
-    m = solve_mod._complete_ols_from_E(xp, E, xraw_solve, trend_col=trend_col, include_mean=True, use_ne=True)
+    m = solve_mod._complete_ols_from_E(
+        xp,
+        E,
+        xraw_solve,
+        trend_col=trend_col,
+        include_mean=True,
+        use_ne=True,
+    )
     if use_gpu:
         sync_gpu()
     stages["from_E_gram_ne"] = ms(t0)
@@ -133,7 +140,7 @@ def profile_stages(nt, gpu=True):
     stages["asnumpy_m"] = ms(t0)
 
     t0 = time.perf_counter()
-    nI, nR, nNR = coef.nI, coef.nR, coef.nNR
+    _nI, nR, nNR = coef.nI, coef.nR, coef.nNR
     ap = np.hstack((m[:nNR], m[2 * nNR : 2 * nNR + nR]))
     i0 = 2 * nNR + nR
     am = np.hstack((m[nNR : 2 * nNR], m[i0 : i0 + nR]))

@@ -103,7 +103,7 @@ def ut_rundescr_many(
     return "\n".join(lines)
 
 
-def summary(coef, series=0, print=True):
+def summary(coef, series=0, print=True):  # noqa: A002
     """
     Formatted constituent table (RunTimeDisp-style).
 

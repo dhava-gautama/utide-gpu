@@ -114,7 +114,7 @@ def test_solve_many_gappy_modes_match():
     X = X + 0.05 * rng.standard_normal(X.shape)
     for s in range(3):
         X[rng.choice(len(t), len(t) // 5, replace=False), s] = np.nan
-    kw = dict(lat=45, constit=CONSTIT, gpu=False, epoch=EPOCH, verbose=False)
+    kw = {"lat": 45, "constit": CONSTIT, "gpu": False, "epoch": EPOCH, "verbose": False}
     grouped = solve_many(t, X, gappy="group", **kw)
     ne = solve_many(t, X, gappy="ne", **kw)
     auto = solve_many(t, X, gappy="auto", **kw)
@@ -205,8 +205,20 @@ def test_solve_many_linear_ci_matches_solve():
         verbose=False,
     )
     order = [list(om.name).index(n) for n in c.name]
-    np.testing.assert_allclose(om.A_ci[order, 0], c.A_ci, rtol=1e-4, atol=1e-8, equal_nan=True)
-    np.testing.assert_allclose(om.g_ci[order, 0], c.g_ci, rtol=1e-4, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(
+        om.A_ci[order, 0],
+        c.A_ci,
+        rtol=1e-4,
+        atol=1e-8,
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        om.g_ci[order, 0],
+        c.g_ci,
+        rtol=1e-4,
+        atol=1e-6,
+        equal_nan=True,
+    )
 
 
 def test_solve_many_linear_ci_white_matches_solve():
@@ -235,8 +247,20 @@ def test_solve_many_linear_ci_white_matches_solve():
         white=True,
     )
     order = [list(om.name).index(n) for n in c.name]
-    np.testing.assert_allclose(om.A_ci[order, 0], c.A_ci, rtol=1e-4, atol=1e-8, equal_nan=True)
-    np.testing.assert_allclose(om.g_ci[order, 0], c.g_ci, rtol=1e-4, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(
+        om.A_ci[order, 0],
+        c.A_ci,
+        rtol=1e-4,
+        atol=1e-8,
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        om.g_ci[order, 0],
+        c.g_ci,
+        rtol=1e-4,
+        atol=1e-6,
+        equal_nan=True,
+    )
 
 
 def test_solve_many_conf_int_default_unchanged():
@@ -373,13 +397,13 @@ def test_solve_many_order_constit_frequency():
 def test_solve_many_gpu_linear_ci_matches_cpu():
     t, u = _series(nt=24 * 16)
     X = np.column_stack([u, 0.8 * u])
-    kw = dict(
-        lat=45,
-        constit=CONSTIT,
-        epoch=EPOCH,
-        verbose=False,
-        conf_int="linear",
-    )
+    kw = {
+        "lat": 45,
+        "constit": CONSTIT,
+        "epoch": EPOCH,
+        "verbose": False,
+        "conf_int": "linear",
+    }
     cpu = solve_many(t, X, gpu=False, **kw)
     gpu = solve_many(t, X, gpu=True, **kw)
     order = [list(gpu.name).index(n) for n in cpu.name]

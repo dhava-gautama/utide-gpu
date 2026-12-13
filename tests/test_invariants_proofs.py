@@ -71,9 +71,11 @@ def test_infer_coupling_identity_one_harmonic():
 
     # Synthetic: coupled signal; lstsq on [E_ref, E_inf] tracks separate amplitudes.
     u = A_ref * np.cos(omega * t - np.deg2rad(g_ref)) + (r * A_ref) * np.cos(
-        omega * t - np.deg2rad(g_ref - phase_lag)
+        omega * t - np.deg2rad(g_ref - phase_lag),
     )
-    B = np.column_stack([np.real(E_ref), np.imag(E_ref), np.real(E_inf), np.imag(E_inf)])
+    B = np.column_stack(
+        [np.real(E_ref), np.imag(E_ref), np.real(E_inf), np.imag(E_inf)],
+    )
     coef, *_ = np.linalg.lstsq(B, u, rcond=None)
     # Fourth column mostly redundant with second when frequencies match; check ref part.
     assert coef[0] > 0.5

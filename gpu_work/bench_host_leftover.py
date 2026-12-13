@@ -12,16 +12,16 @@ CONSTIT = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
 EPOCH = "2000-01-01"
 LAT = 45.0
 NT = 87600
-KW = dict(
-    constit=CONSTIT,
-    trend=True,
-    nodal=True,
-    epoch=EPOCH,
-    conf_int="none",
-    verbose=False,
-    method="ols",
-    gpu_precision="double",
-)
+KW = {
+    "constit": CONSTIT,
+    "trend": True,
+    "nodal": True,
+    "epoch": EPOCH,
+    "conf_int": "none",
+    "verbose": False,
+    "method": "ols",
+    "gpu_precision": "double",
+}
 
 
 def synth(nt, seed=7):
@@ -116,7 +116,14 @@ def stages(t, u, gpu=True):
     xraw = xp.asarray(u_arr) if gpu else u_arr
     xraw_c = xp.asarray(u_arr, dtype=E.dtype) if gpu else u_arr
     t0 = time.perf_counter()
-    m = _complete_ols_from_E(xp, E, xraw_c, trend_col=trend, include_mean=True, use_ne=True)
+    m = _complete_ols_from_E(
+        xp,
+        E,
+        xraw_c,
+        trend_col=trend,
+        include_mean=True,
+        use_ne=True,
+    )
     if gpu:
         sync()
     out["from_E_NE"] = (time.perf_counter() - t0) * 1e3
@@ -175,7 +182,13 @@ def main():
     dc, dg = byname(cpu_c), byname(gpu_c)
     dA = max(abs(dc[k] - dg[k]) for k in dc)
     print("CPU p50/p95", pct(cpu_ms, 50), pct(cpu_ms, 95), "ms", cpu_ms)
-    print("GPU p50/p95 (live GPU solve)", pct(gpu_ms, 50), pct(gpu_ms, 95), "ms", gpu_ms)
+    print(
+        "GPU p50/p95 (live GPU solve)",
+        pct(gpu_ms, 50),
+        pct(gpu_ms, 95),
+        "ms",
+        gpu_ms,
+    )
     print("speedup p50", pct(cpu_ms, 50) / pct(gpu_ms, 50))
     print("max|dA|", dA)
 
@@ -196,7 +209,9 @@ def main():
     print("fused_used", bool(xs[0].get("fused_used")))
     host = sum(float(np.median([d[k] for d in xs])) for k in host_keys)
     fused = float(np.median([d["fused_fuv_gram"] for d in xs]))
-    old_dev = float(np.median([d["ut_E"] for d in xs])) + float(np.median([d["from_E_NE"] for d in xs]))
+    old_dev = float(np.median([d["ut_E"] for d in xs])) + float(
+        np.median([d["from_E_NE"] for d in xs]),
+    )
     print("host leftover", host)
     print("device fused FUV+Gram", fused)
     print("device ut_E+from_E (legacy split)", old_dev)

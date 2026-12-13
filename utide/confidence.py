@@ -311,10 +311,14 @@ def _confidence(
                         opt.nrlzn,
                     )
                 A, _, _, g = ut_cs2cep(mCall)
-                coef.A_ci[c] = 1.96 * np.median(np.abs(A - np.median(A))) / 0.6745  # noqa
+                coef.A_ci[c] = (
+                    1.96 * np.median(np.abs(A - np.median(A))) / 0.6745
+                )  # noqa
                 g[0] = coef.g[c]
                 g = cluster(g, 360)
-                coef.g_ci[c] = 1.96 * np.median(np.abs(g - np.median(g))) / 0.6745  # noqa
+                coef.g_ci[c] = (
+                    1.96 * np.median(np.abs(g - np.median(g))) / 0.6745
+                )  # noqa
             else:
                 covXvYv = np.imag(G[0, 0] - G[0, 1] + G[1, 0] - G[1, 1]) / 2
                 Dvv = np.array([[varXv, covXvYv], [covXvYv, varYv]])
@@ -353,14 +357,22 @@ def _confidence(
                         opt.nrlzn,
                     )  # noqa
                 Lsmaj, Lsmin, theta, g = ut_cs2cep(mCall)
-                coef.Lsmaj_ci[c] = 1.96 * np.median(np.abs(Lsmaj - np.median(Lsmaj))) / 0.6745  # noqa
-                coef.Lsmin_ci[c] = 1.96 * np.median(np.abs(Lsmin - np.median(Lsmin))) / 0.6745  # noqa
+                coef.Lsmaj_ci[c] = (
+                    1.96 * np.median(np.abs(Lsmaj - np.median(Lsmaj))) / 0.6745
+                )  # noqa
+                coef.Lsmin_ci[c] = (
+                    1.96 * np.median(np.abs(Lsmin - np.median(Lsmin))) / 0.6745
+                )  # noqa
                 theta[0] = coef.theta[c]
                 theta = cluster(theta, 360)
-                coef.theta_ci[c] = 1.96 * np.median(np.abs(theta - np.median(theta))) / 0.6745  # noqa
+                coef.theta_ci[c] = (
+                    1.96 * np.median(np.abs(theta - np.median(theta))) / 0.6745
+                )  # noqa
                 g[0] = coef.g[c]
                 g = cluster(g, 360)
-                coef.g_ci[c] = 1.96 * np.median(np.abs(g - np.median(g))) / 0.6745  # noqa
+                coef.g_ci[c] = (
+                    1.96 * np.median(np.abs(g - np.median(g))) / 0.6745
+                )  # noqa
 
     nNR = coef.nNR
 
@@ -376,8 +388,12 @@ def _confidence(
                     varImap += 0.25 * varcov[nNR + k, 2, 2]
                 rp = ref.I.Rp
                 rm = ref.I.Rm
-                varXuHH = (rp.real**2 + rm.real**2) * varReap + (rp.imag**2 + rm.imag**2) * varImap
-                varYuHH = (rp.real**2 + rm.real**2) * varImap + (rp.imag**2 + rm.imag**2) * varReap
+                varXuHH = (rp.real**2 + rm.real**2) * varReap + (
+                    rp.imag**2 + rm.imag**2
+                ) * varImap
+                varYuHH = (rp.real**2 + rm.real**2) * varImap + (
+                    rp.imag**2 + rm.imag**2
+                ) * varReap
                 for varX, varY in zip(varXuHH, varYuHH, strict=False):
                     if not opt.twodim:
                         sig1, sig2 = ut_linci(
@@ -414,8 +430,12 @@ def _confidence(
                         cov4,
                         opt.nrlzn,
                     )
-                    ap_s = 0.5 * (mcall[:, 0] + mcall[:, 3] + 1j * (mcall[:, 2] - mcall[:, 1]))
-                    am_s = 0.5 * (mcall[:, 0] - mcall[:, 3] + 1j * (mcall[:, 2] + mcall[:, 1]))
+                    ap_s = 0.5 * (
+                        mcall[:, 0] + mcall[:, 3] + 1j * (mcall[:, 2] - mcall[:, 1])
+                    )
+                    am_s = 0.5 * (
+                        mcall[:, 0] - mcall[:, 3] + 1j * (mcall[:, 2] + mcall[:, 1])
+                    )
                     for ii in range(ref.nI):
                         ap_i = ref.I.Rp[ii] * ap_s
                         am_i = ref.I.Rm[ii] * am_s
@@ -425,14 +445,22 @@ def _confidence(
                         yv_i = np.real(ap_i - am_i)
                         m_inf = np.column_stack([xu_i, yu_i, xv_i, yv_i])
                         lsmaj, lsmin, theta, g_s = ut_cs2cep(m_inf)
-                        coef.Lsmaj_ci[ind] = 1.96 * np.median(np.abs(lsmaj - np.median(lsmaj))) / 0.6745
-                        coef.Lsmin_ci[ind] = 1.96 * np.median(np.abs(lsmin - np.median(lsmin))) / 0.6745
+                        coef.Lsmaj_ci[ind] = (
+                            1.96 * np.median(np.abs(lsmaj - np.median(lsmaj))) / 0.6745
+                        )
+                        coef.Lsmin_ci[ind] = (
+                            1.96 * np.median(np.abs(lsmin - np.median(lsmin))) / 0.6745
+                        )
                         theta[0] = coef.theta[ind]
                         theta = cluster(theta, 360)
-                        coef.theta_ci[ind] = 1.96 * np.median(np.abs(theta - np.median(theta))) / 0.6745
+                        coef.theta_ci[ind] = (
+                            1.96 * np.median(np.abs(theta - np.median(theta))) / 0.6745
+                        )
                         g_s[0] = coef.g[ind]
                         g_s = cluster(g_s, 360)
-                        coef.g_ci[ind] = 1.96 * np.median(np.abs(g_s - np.median(g_s))) / 0.6745
+                        coef.g_ci[ind] = (
+                            1.96 * np.median(np.abs(g_s - np.median(g_s))) / 0.6745
+                        )
                         ind += 1
                 else:
                     if not opt.white:
@@ -453,10 +481,14 @@ def _confidence(
                         yu_i = -np.imag(ap_i - am_i)
                         m_inf = np.column_stack([xu_i, yu_i])
                         a_s, _, _, g_s = ut_cs2cep(m_inf)
-                        coef.A_ci[ind] = 1.96 * np.median(np.abs(a_s - np.median(a_s))) / 0.6745
+                        coef.A_ci[ind] = (
+                            1.96 * np.median(np.abs(a_s - np.median(a_s))) / 0.6745
+                        )
                         g_s[0] = coef.g[ind]
                         g_s = cluster(g_s, 360)
-                        coef.g_ci[ind] = 1.96 * np.median(np.abs(g_s - np.median(g_s))) / 0.6745
+                        coef.g_ci[ind] = (
+                            1.96 * np.median(np.abs(g_s - np.median(g_s))) / 0.6745
+                        )
                         ind += 1
 
     return coef
@@ -616,7 +648,9 @@ def _ut_linci_xp(xp, X, Y, sigX, sigY, twodim):
     dYu2 = (0.25 * (gx - hx)) ** 2
     dXv2 = (0.25 * (hx + gx)) ** 2
     dYv2 = (0.25 * (ex + fx)) ** 2
-    sig1 = sig1 + 1j * xp.sqrt(dXu2 * sigXu2 + dYu2 * sigYu2 + dXv2 * sigXv2 + dYv2 * sigYv2)
+    sig1 = sig1 + 1j * xp.sqrt(
+        dXu2 * sigXu2 + dYu2 * sigYu2 + dXv2 * sigXv2 + dYv2 * sigYv2,
+    )
 
     rn = 2.0 * (Xu * Xv + Yu * Yv)
     rd = Xu**2 + Yu**2 - (Xv**2 + Yv**2)
@@ -661,8 +695,12 @@ def _infer_linear_ci_xp(
             var_imap = var_imap + 0.25 * var_xv[nNR + k]
         coef_re = xp.real(rp) ** 2 + xp.real(rm) ** 2
         coef_im = xp.imag(rp) ** 2 + xp.imag(rm) ** 2
-        var_x = coef_re[:, None] * var_reap[None, :] + coef_im[:, None] * var_imap[None, :]
-        var_y = coef_re[:, None] * var_imap[None, :] + coef_im[:, None] * var_reap[None, :]
+        var_x = (
+            coef_re[:, None] * var_reap[None, :] + coef_im[:, None] * var_imap[None, :]
+        )
+        var_y = (
+            coef_re[:, None] * var_imap[None, :] + coef_im[:, None] * var_reap[None, :]
+        )
         xu = Xu[nNR + k]
         yu = Yu[nNR + k]
         if not twodim:
@@ -801,7 +839,10 @@ def linear_ci_from_grams(
         wx = w * xraw
     dof = nt - nm
     # Same residual moments as ``_confidence``: MSM uses conj, Gamma_P does not.
-    var_msm = xp.real(xp.sum(xp.conj(xraw) * wx, axis=0) - xp.sum(xp.conj(xmod) * wx, axis=0)) / dof
+    var_msm = (
+        xp.real(xp.sum(xp.conj(xraw) * wx, axis=0) - xp.sum(xp.conj(xmod) * wx, axis=0))
+        / dof
+    )
     numer_p = (xp.sum(xraw * wx, axis=0) - xp.sum(xmod * wx, axis=0)) / dof
     gam_c = bhb_inv[:, :, None] * var_msm[None, None, :]
     gam_p = btb_inv[:, :, None] * numer_p[None, None, :]
@@ -989,7 +1030,9 @@ def batch_linear_confidence(
     from .utilities import Bunch
 
     use_xp = xp is not None and xp is not np
-    if not use_xp and any(is_gpu_array(a) for a in (xmod, bhb_inv, btb_inv) if a is not None):
+    if not use_xp and any(
+        is_gpu_array(a) for a in (xmod, bhb_inv, btb_inv) if a is not None
+    ):
         from utide._backend import get_array_module
 
         xp = get_array_module(xmod, bhb_inv, btb_inv)
@@ -1056,7 +1099,10 @@ def batch_linear_confidence(
 
     wx = xraw
     dof = nt - nm
-    var_msm = np.real(np.sum(np.conj(xraw) * wx, axis=0) - np.sum(np.conj(xmod) * wx, axis=0)) / dof
+    var_msm = (
+        np.real(np.sum(np.conj(xraw) * wx, axis=0) - np.sum(np.conj(xmod) * wx, axis=0))
+        / dof
+    )
     numer_p = (np.sum(xraw * wx, axis=0) - np.sum(xmod * wx, axis=0)) / dof
 
     try:
@@ -1308,7 +1354,11 @@ def batch_mc_confidence(
     """
     Bfull = None if B is None else np.asarray(B, dtype=np.complex128)
     nt = present.shape[0]
-    n_basis = Bfull.shape[0] if Bfull is not None else int(basis_mask.sum()) if basis_mask is not None else nt
+    n_basis = (
+        Bfull.shape[0]
+        if Bfull is not None
+        else int(basis_mask.sum()) if basis_mask is not None else nt
+    )
     sliced = basis_mask is not None or (Bfull is not None and Bfull.shape[0] != nt)
     nc = _ci_nrows(nNR, cnstit, infer)
     s_total = M.shape[1]
