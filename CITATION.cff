@@ -1,0 +1,85 @@
+cff-version: 1.2.0
+message: "If you use utide-gpu, please cite it using the metadata below (and Codiga 2011 / Pawlowicz 2002 for the underlying methods)."
+type: software
+title: "utide-gpu: GPU-accelerated tidal harmonic analysis"
+abstract: >-
+  GPU-accelerated, production-ready supersets of Python UTide, MATLAB UTide,
+  and t_tide: optional CuPy backend, batched solve_many/reconstruct_many,
+  MATLAB/t_tide parity APIs, and tidal-datum analytics.
+authors:
+  - family-names: Gautama
+    given-names: Dhava
+    alias: dhava-gautama
+    website: "https://dhava.my.id"
+    affiliation: >-
+      Stasiun Meteorologi Kelas I Maritim Merak, BMKG, Indonesia
+      (Meteorologist / PMG Ahli Pertama)
+repository-code: "https://github.com/dhava-gautama/utide-gpu"
+url: "https://github.com/dhava-gautama/utide-gpu"
+license: MIT
+keywords:
+  - tides
+  - harmonic analysis
+  - UTide
+  - t_tide
+  - GPU
+  - CuPy
+  - oceanography
+contact:
+  - family-names: Gautama
+    given-names: Dhava
+    website: "https://dhava.my.id"
+preferred-citation:
+  type: software
+  authors:
+    - family-names: Gautama
+      given-names: Dhava
+  title: "utide-gpu: GPU-accelerated tidal harmonic analysis"
+  year: 2026
+  url: "https://github.com/dhava-gautama/utide-gpu"
+  notes: "Preferred citation; add version and DOI when archived."
+references:
+  - type: report
+    authors:
+      - family-names: Codiga
+        given-names: Daniel L.
+    title: "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions"
+    year: 2011
+    institution:
+      name: Graduate School of Oceanography, University of Rhode Island
+    number: "2011-01"
+    place: Narragansett, RI
+    pages: 59
+    url: "ftp://www.po.gso.uri.edu/pub/downloads/codiga/pubs/2011Codiga-UTide-Report.pdf"
+    notes: "MATLAB UTide technical report."
+  - type: article
+    authors:
+      - family-names: Pawlowicz
+        given-names: Rich
+      - family-names: Beardsley
+        given-names: Bob
+      - family-names: Lentz
+        given-names: Steve
+    title: "Classical tidal harmonic analysis including error estimates in MATLAB using T_TIDE"
+    year: 2002
+    journal: "Computers & Geosciences"
+    volume: "28"
+    issue: "8"
+    pages: "929-937"
+    doi: "10.1016/S0098-3004(02)00013-4"
+    notes: "t_tide method paper."
+  - type: software
+    authors:
+      - family-names: Bowman
+        given-names: Wesley
+    title: "UTide (Python)"
+    url: "https://github.com/wesleybowman/UTide"
+    repository-code: "https://github.com/wesleybowman/UTide"
+    notes: "Upstream Python UTide package this fork extends."
+  - type: software
+    authors:
+      - name: "DHI"
+    title: "tide_analytics"
+    url: "https://github.com/DHI/tide_analytics"
+    repository-code: "https://github.com/DHI/tide_analytics"
+    notes: "Inspiration for empirical tidal-datum definitions."

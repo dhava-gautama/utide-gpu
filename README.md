@@ -1,342 +1,426 @@
-# UTide
+# utide-gpu
 
 [![Tests](https://github.com/dhava-gautama/utide-gpu/actions/workflows/tests.yml/badge.svg)](https://github.com/dhava-gautama/utide-gpu/actions/workflows/tests.yml)
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://choosealicense.com/licenses/mit/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![CUDA / CuPy](https://img.shields.io/badge/CUDA%2FCuPy-optional-green.svg)](https://cupy.dev)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 
-Python re-implementation of the Matlab package UTide.
+**GPU-accelerated, production-ready supersets of [Python UTide](https://github.com/wesleybowman/UTide), [MATLAB UTide](http://www.po.gso.uri.edu/~codiga/utide/utide.htm), and [t_tide](https://www.eoas.ubc.ca/~rich/#T_Tide)** — same harmonic analysis core, plus batched solvers, optional CuPy, and public parity APIs (`infer`, `shallow`, `MC_n`, `predict_constants`, `to_text`, datums).
 
-Still in heavy development\--everything is subject to change!
+```python
+from utide import solve, solve_many, reconstruct, reconstruct_many
 
-> **utide-gpu fork:** this fork adds an optional GPU (CuPy) backend and a
-> batched `solve_many` solver on top of upstream UTide; see
-> [GPU acceleration](#gpu-acceleration) below. The CPU behaviour is unchanged.
+coef = solve(t, h, lat=45.0, conf_int="linear", gpu=True)
+tide = reconstruct(t, coef, min_SNR=2)
 
-Note: the user interface differs from the Matlab version, so consult the
-Python function docstrings to see how to specify parameters. Some
-functionality from the Matlab version is not yet available. For more
-information see:
+out = solve_many(t, X, lat=45.0, gpu=True)       # X: (n_times, n_series)
+pred = reconstruct_many(t, out, min_SNR=2)
+```
 
-    Codiga, D.L., 2011. Unified Tidal Analysis and Prediction Using the
-    UTide Matlab Functions. Technical Report 2011-01. Graduate School
-    of Oceanography, University of Rhode Island, Narragansett, RI.
-    59pp.
-    ftp://www.po.gso.uri.edu/pub/downloads/codiga/pubs/2011Codiga-UTide-Report.pdf
+CI tests **Python 3.11–3.13** (CPU). Package requires **Python ≥ 3.10**. CuPy is optional.
 
-    UTide v1p0 9/2011 d.codiga@gso.uri.edu
-    http://www.po.gso.uri.edu/~codiga/utide/utide.htm
+---
 
-# Installation
+## Feature comparison
 
-This fork provides the full upstream UTide API **plus** the optional GPU
-backend and `solve_many`, and installs as the `utide` package. Install it from
-source:
+| Capability                        |     utide-gpu      | Python UTide | MATLAB UTide |        t_tide        |
+| --------------------------------- | :----------------: | :----------: | :----------: | :------------------: |
+| GPU (CuPy)                        |        yes         |      —       |      —       |          —           |
+| Batched `solve_many`              |        yes         |      —       |      —       |          —           |
+| `infer=` / inference              |        yes         |     yes      |     yes      |         yes          |
+| `shallow=` / shallow forced       |        yes         |      —       |     yes      |       limited        |
+| `MC_n` / Monte Carlo CI           |        yes         |     yes      |     yes      |          —           |
+| `reconstruct_many`                |        yes         |      —       |      —       |          —           |
+| `predict_constants` / xtide-style |        yes         |      —       | via reconstr |      `t_xtide`       |
+| Public `astron` / `vuf`           |        yes         |   internal   |   internal   | `t_astron` / `t_vuf` |
+| `summary` / `to_text`             |        yes         |   limited    | RunTimeDisp  |       `output`       |
+| Diagnostics plots                 | `plot_diagnostics` |      —       |     yes      |          —           |
+| `tidal_characteristics`           |        yes         |      —       |      —       |          —           |
+
+---
+
+## Migration quick reference
+
+Verified against `utide/__init__.py` and public docstrings (`min_SNR`, not `min_snr`; `to_text`, not `output`).
+
+| MATLAB / t_tide               | utide-gpu                                             |
+| ----------------------------- | ----------------------------------------------------- |
+| `ut_solv` / `t_tide`          | `solve` · `solve_many`                                |
+| `ut_reconstr` / `t_predic`    | `reconstruct` · `reconstruct_many`                    |
+| `t_xtide`                     | `predict_constants`                                   |
+| `t_astron` / `t_vuf`          | `astron` / `vuf`                                      |
+| `Cnstit` / `Rayleigh`         | `constit=` / `Rayleigh_min=`                          |
+| `Shallow`                     | `shallow=`                                            |
+| `Infer`                       | `infer=` or `make_infer_config(...)`                  |
+| `ConfInt` / `MC`              | `conf_int=` (`'linear'`\|`'MC'`\|`'none'`) · `MC_n=`  |
+| `Method` / `OrderCnstit`      | `method=` · `order_constit=`                          |
+| `Nodsat` / `Gwch`             | `nodal=` · `phase=`                                   |
+| `PreFilt` / `White` / `Trend` | `prefilt=` · `white=` · `trend=`                      |
+| `RunTimeDisp` / `output`      | `verbose=` · `summary(coef)` · `to_text(coef)`        |
+| `MinSNR` / `MinPE`            | `min_SNR=` / `min_PE=` on reconstruct\*               |
+| Diagnostic figures            | `from utide.plot_diagnostics import plot_diagnostics` |
+
+\*Not exported from `import utide` at top level — import the submodule.
+
+```python
+from utide import solve, reconstruct, summary, to_text, predict_constants
+from utide.plot_diagnostics import plot_diagnostics
+
+coef = solve(t, h, lat=30.0, conf_int="MC", MC_n=200, shallow=("M4", "M6"))
+print(summary(coef, print=False))
+to_text(coef, path="coef_report.txt")
+tide = reconstruct(t, coef, min_SNR=2, min_PE=0)
+pred = predict_constants(t, coef)  # or minimal {name, A, g} + lat=
+fig = plot_diagnostics(t, h, coef=coef)
+```
+
+---
+
+## Installation
+
+<a id="installation"></a>
 
 ```shell
 pip install git+https://github.com/dhava-gautama/utide-gpu.git
+# optional GPU:
+pip install cupy-cuda12x   # match your CUDA toolkit
 ```
 
-For the GPU features, also install CuPy for your CUDA version. This is
-optional\--without it everything runs on the CPU exactly as upstream:
+Without CuPy, `gpu=False` (default for `solve` / `reconstruct`) runs on NumPy/SciPy like upstream. With `gpu=True` and no CuPy/CUDA, batched APIs raise `RuntimeError` (no silent fallback).
 
-```shell
-pip install cupy-cuda12x      # or cupy-cuda11x, etc., to match your CUDA
-```
+Upstream CPU-only package (no GPU / `solve_many`): `pip install utide` or `conda install -c conda-forge utide`.
 
-The upstream, CPU-only package is on PyPI and conda-forge if you do not need
-the GPU additions:
+---
 
-```shell
-pip install utide
-# or
-conda install utide --channel conda-forge
-```
+## Quick start
 
-The public functions can be imported using
+<a id="quick-start"></a>
 
 ```python
-from utide import solve, solve_many, reconstruct
+from utide import solve, reconstruct, solve_many, make_infer_config
+
+coef = solve(
+    t, h, lat=45.0,
+    method="ols", conf_int="linear",
+    nodal=True, trend=True, Rayleigh_min=1.0,
+)
+tide = reconstruct(t, coef, min_SNR=2)
+
+infer = make_infer_config(preset="coastal_major")
+batch = solve_many(t, X, lat=45.0, infer=infer, conf_int="linear", gpu=True)
 ```
 
-A sample call would be
+More notebooks: upstream [UTide notebooks](https://nbviewer.jupyter.org/github/wesleybowman/UTide/tree/master/notebooks/) and this repo’s `notebooks/`.
+
+---
+
+## Four new workflows
+
+<a id="four-new-workflows"></a>
+
+Copy-pasteable cores from the scripts under [`examples/`](examples/). PNGs are written next to each script (`--out`); figures below may be empty until a WSL GPU/CPU sign-off regenerates them.
+
+| #   | Workflow                                     | Script                                                                  | Figure                                                                    |
+| --- | -------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1   | Shallow + infer + diagnostics                | [`shallow_infer_diagnostics.py`](examples/shallow_infer_diagnostics.py) | [`shallow_infer_diagnostics.png`](examples/shallow_infer_diagnostics.png) |
+| 2   | Constants-only prediction (`t_xtide` spirit) | [`predict_constants_xtide.py`](examples/predict_constants_xtide.py)     | [`predict_constants_xtide.png`](examples/predict_constants_xtide.png)     |
+| 3   | MC CI cost vs GPU precision                  | [`mc_precision_tradeoff.py`](examples/mc_precision_tradeoff.py)         | [`mc_precision_tradeoff.png`](examples/mc_precision_tradeoff.png)         |
+| 4   | Coastal grid: batch → reconstruct → datums   | [`coastal_grid_pipeline.py`](examples/coastal_grid_pipeline.py)         | [`coastal_grid_pipeline.png`](examples/coastal_grid_pipeline.png)         |
+
+### 1. Shallow + infer + diagnostics
+
+Expected runtime: a few seconds on CPU (no network).
+
+```bash
+PYTHONPATH=. python examples/shallow_infer_diagnostics.py --out examples/shallow_infer_diagnostics.png
+```
+
+```python
+from utide import make_infer_config, reconstruct, solve, summary, to_text
+
+infer = make_infer_config(preset="ttide_demo")  # P1←K1, K2←S2
+coef = solve(
+    t, h, lat=41.5, constit=["M2", "S2", "N2", "K1", "O1"],
+    shallow=["M4", "MS4", "M6"], infer=infer, epoch="2000-01-01",
+    method="ols", conf_int="linear", trend=True, nodal=True, verbose=False,
+)
+tide = reconstruct(t, coef, epoch="2000-01-01", min_SNR=2, verbose=False)
+print(summary(coef, print=False))
+to_text(coef, path="coef_report.txt")
+```
+
+![Shallow + infer diagnostics](examples/shallow_infer_diagnostics.png)
+
+### 2. Predict from published-like constants
+
+Expected runtime: under a second on CPU.
+
+```bash
+PYTHONPATH=. python examples/predict_constants_xtide.py --out examples/predict_constants_xtide.png
+```
+
+```python
+from utide import astron, predict_constants, vuf
+
+CONST = {
+    "name": ["M2", "S2", "N2", "K1", "O1", "P1", "K2", "Q1"],
+    "A": [0.58, 0.14, 0.12, 0.37, 0.23, 0.12, 0.04, 0.04],
+    "g": [145.0, 170.0, 125.0, 220.0, 205.0, 218.0, 165.0, 195.0],
+    "mean": 0.0,
+}
+astro, ader = astron(2451544.5)  # JD ≈ 2000-01-01
+nodal = vuf(t, CONST["name"], lat=37.8, tref=t.mean(), nodal=True)
+tide = predict_constants(
+    t, CONST, lat=37.8, epoch="2000-01-01", tref=float(t.mean()),
+    nodal=True, phase="Greenwich", trend=False, verbose=False,
+)
+```
+
+![Predict from harmonic constants](examples/predict_constants_xtide.png)
+
+### 3. Monte Carlo CI vs GPU precision
+
+Expected runtime: ~10–40 s on CPU with default `--mc-n 40` (short record). GPU legs skip gracefully without CuPy/CUDA.
+
+```bash
+PYTHONPATH=. python examples/mc_precision_tradeoff.py --out examples/mc_precision_tradeoff.png
+```
 
 ```python
 from utide import solve
 
 coef = solve(
-    time,
-    time_series_u,
-    time_series_v,
-    lat=30,
-    nodal=False,
-    trend=False,
-    method="ols",
-    conf_int="linear",
-    Rayleigh_min=0.95,
+    t, h, lat=45.0, constit=["M2", "S2", "N2", "K1", "O1"],
+    epoch="2000-01-01", method="ols", conf_int="MC", MC_n=40,
+    trend=True, nodal=True, verbose=False, gpu=False,
 )
+# Optional GPU screen: gpu=True, gpu_precision="single" (prefer "double" for finals)
 ```
 
-For more examples see the
-[notebooks](https://nbviewer.jupyter.org/github/wesleybowman/UTide/tree/master/notebooks/)
-folder.
+![MC timing vs precision](examples/mc_precision_tradeoff.png)
 
-# GPU acceleration
+### 4. Coastal grid pipeline
 
-This fork adds an **optional GPU backend** (via [CuPy](https://cupy.dev)) and a
-**batched** solver, on top of the standard UTide API. The GPU is strictly
-opt-in; with `gpu=False` the CPU path is byte-identical to upstream.
+Expected runtime: a few seconds on CPU for a 4×4 / ~60-day hourly field.
+
+```bash
+PYTHONPATH=. python examples/coastal_grid_pipeline.py --out examples/coastal_grid_pipeline.png
+```
 
 ```python
-from utide import solve, solve_many
+from utide import (
+    reconstruct_many, solve_many, tidal_characteristics_many, tidal_form_factor,
+)
 
-# Single series on the GPU (results returned on the host, identical to CPU):
-coef = solve(t, h, lat=45, method="ols", conf_int="linear", gpu=True)
-
-# Many series sharing one time base, fit in a single batched solve:
-out = solve_many(t, X, lat=45, gpu=True)  # X is (ntimes, nseries)
-
-# Optional single precision for a large extra speedup on consumer GPUs:
-out = solve_many(t, X, lat=45, gpu=True, gpu_precision="single")
+coef = solve_many(
+    t, X, lat=42.0, constit=["M2", "S2", "N2", "K1", "O1"],
+    epoch="2000-01-01", method="ols", conf_int="none",
+    trend=True, nodal=True, verbose=False, gpu=False,
+)
+H = reconstruct_many(t, coef, epoch="2000-01-01", gpu=False, min_SNR=0)
+datums = tidal_characteristics_many(t, H, epoch="2000-01-01")
+F, regime = tidal_form_factor(coef, classify=True)
 ```
 
-Highlights:
+![Coastal grid datums and form factor](examples/coastal_grid_pipeline.png)
 
-- `solve(..., gpu=True)` accelerates harmonic-basis construction (the dominant
-  cost) and the least-squares solve. If a requested option combination has no
-  GPU basis, a `UserWarning` from `warn_gpu_fallback` is emitted and NumPy is
-  used (not silent). Robust fitting (`method="robust"`) also runs on the
-  device when GPU is available.
-- `solve_many` fits many series with a shared time base in one solve\--far
-  faster than looping `solve`\--and handles per-series gaps and streams large
-  batches within available GPU memory. With `gpu=True` and no CuPy/CUDA it
-  raises `RuntimeError` (no silent CPU fallback).
-- `reconstruct(..., gpu=True)` predicts the tide on the GPU, and
-  `reconstruct_many` predicts a whole `solve_many` result (a field of series)
-  in one batched call. `reconstruct_many(..., gpu=True)` likewise raises
-  `RuntimeError` without CuPy/CUDA.
-- `gpu_precision="single"` runs the basis and solve in float32 for a large
-  speedup where the GPU's double-precision throughput is limited, at reduced
-  numerical precision (intended for screening, not final-precision work).
+More real-data walkthroughs: [Examples](#examples) (`real_station.py`, `coops_network.py`, `gpu_batch_grid.py`, `sf_prediction_skill.py`).
 
-Requires CuPy with a working CUDA device, e.g. `pip install cupy-cuda12x`.
-Importing and using UTide with `gpu=False` (the default for `solve` /
-`reconstruct`) is unaffected when CuPy is missing.
+---
 
-# Performance
+## GPU notes
+
+<a id="gpu-notes"></a>
+
+```python
+from utide import solve, solve_many, reconstruct, reconstruct_many
+
+coef = solve(t, h, lat=45, method="ols", conf_int="linear", gpu=True)
+out = solve_many(t, X, lat=45, gpu=True, gpu_precision="single")
+h_hat = reconstruct_many(t, out, gpu=True, min_SNR=2)
+```
+
+- `solve(..., gpu=True)` accelerates harmonic basis + OLS (and robust IRLS on device). Unsupported nodal/phase combos emit `warn_gpu_fallback` and use NumPy — not silent.
+- `solve_many` / `reconstruct_many` default `gpu=True`; without CuPy/CUDA they **raise**.
+- `gpu_precision="single"`: FP32 screening speedup on consumer GPUs; prefer `"double"` for final results.
+- Gaps: `gappy="auto"` → masked normal equations (`"ne"`) when patterns differ across series.
+- Large batches: `chunk_size=` streams within VRAM.
+
+Requires a working CUDA device and matching CuPy wheel.
+
+---
+
+## Benchmarks
+
+<a id="benchmarks"></a>
 
 ![Benchmark: solve() time vs record length, and solve_many time vs number of series](examples/benchmark_scaling.png)
 
-_Synthetic benchmark on an RTX 4060 (WSL2). Left: single-series `solve()` —
-the harmonic-basis build dominates and grows with record length, so the GPU
-advantage rises from ~1x at 1 year to **46x at 126 years** (150 s CPU vs
-3.2 s GPU). Right: batched `solve_many` on 1-year hourly records — the
-per-series loop grows linearly while the GPU holds near-constant time
-(FP32: 0.93 s for 10,000 series, ~1,400x faster than the loop), and series
-fields larger than GPU memory stream through in chunks: **20,000 series
-(2.8 GB of data) fit in 14.3 s**. Reproduce with
-[`examples/benchmark_scaling.py`](examples/benchmark_scaling.py) — fully
-synthetic, runs anywhere._
+_Synthetic benchmark on an RTX 4060 (WSL2). Left: single-series `solve()` — GPU advantage rises from ~1× at 1 year to **46× at 126 years** (150 s CPU vs 3.2 s GPU). Right: batched `solve_many` on 1-year hourly records — FP32 **~0.89 s for 10,000 series** (compact sign-off). Reproduce: [`examples/benchmark_scaling.py`](examples/benchmark_scaling.py)._
 
-# Use cases
+**Compact latency (p50 / p95 / p99)** — hardware: **NVIDIA RTX 4060 / WSL2** vs **CPU**; 1y hourly (`nt=8760`), 8 constits (M2…Q1), `conf_int=none`, `trend=True`, `nodal=True`, lat=45; 1 warmup + 5 reps with CUDA sync. Reproduce: [`gpu_work/bench_compact_signoff.py`](gpu_work/bench_compact_signoff.py).
 
-The GPU backend and `solve_many` pay off most when you have **many tidal time
-series that share one time base** — an ocean-model SSH grid, satellite
-altimetry, or an array of tide gauges / moorings. `solve_many` builds the
-harmonic model once and solves every series in a single batched call.
+| Workload                               | Backend       | p50     | p95     | p99     | Notes                          |
+| -------------------------------------- | ------------- | ------- | ------- | ------- | ------------------------------ |
+| `solve` 1y hourly                      | CPU FP64      | 0.023 s | 0.032 s | 0.033 s |                                |
+| `solve` 1y hourly                      | RTX 4060 FP64 | 0.002 s | 0.002 s | 0.002 s | ~11× vs CPU p50                |
+| `solve_many` S=256, 1y hourly          | RTX 4060 FP64 | 0.025 s | 0.028 s | 0.029 s | ~10.3k series/s; ~165× vs loop |
+| `solve_many` S=10000, 1y hourly        | RTX 4060 FP32 | 0.893 s | 1.017 s | 1.025 s | ~11.2k series/s; ~179× vs loop |
+| CPU loop estimate (from S=8 → S=10000) | CPU           | 160 s   | —       | —       | 16.0 ms/series                 |
 
-![M2 amplitude and tidal form factor at 39 NOAA tide gauges from one solve_many call](examples/noaa_tides.png)
+Reproduce scaling figure: [`examples/benchmark_scaling.py`](examples/benchmark_scaling.py).
 
-_One `solve_many` call recovers the constituents at all 39 NOAA stations (one
-year of real hourly data, [public domain](https://tidesandcurrents.noaa.gov)) —
-matching the per-station fit to round-off and reproducing the known
-oceanography: the largest M2 in Cook Inlet and the Bay of Fundy, and a diurnal
-Gulf of Mexico (high form factor, right). Notebook:
-[`notebooks/gpu_batch_real_example.ipynb`](notebooks/gpu_batch_real_example.ipynb).
-The same call scales to thousands of model-grid cells — a synthetic 64×64 grid
-runs ~240× faster than looping `solve`
-([`notebooks/gpu_batch_example.ipynb`](notebooks/gpu_batch_example.ipynb))._
+---
 
-**Where it shines**
+## Validation
 
-- **A field of series (the big one).** `solve_many(t, X)` with `X` shaped
-  `(n_times, n_series)` returns amplitudes/phases for every series at once —
-  ~100×+ faster than looping `solve`, with per-series gap handling and
-  streaming of batches larger than GPU memory.
-- **Long, high-rate records.** `solve(t, h, gpu=True)` accelerates the
-  harmonic-basis construction, which dominates the cost of a single long fit.
-- **First-pass screening of huge datasets.** `gpu_precision="single"` trades a
-  few digits of precision for a large extra speed-up.
-
-**When the CPU is fine**
-
-- A single, short record (≲ a year): the GPU's setup cost is not worth it; plain
-  `solve(...)` is the right tool.
-
-Runnable scripts: [`examples/gpu_batch_real.py`](examples/gpu_batch_real.py)
-(the 39 real stations above) and
-[`examples/gpu_batch_grid.py`](examples/gpu_batch_grid.py) (the synthetic grid).
-
-# Validation
-
-UTide reproduces NOAA's **official published harmonic constants**. Analysing one
-year (2023) of hourly data at the 39 NOAA stations above and comparing against
-NOAA's accepted constants (derived from ~19 years of record), amplitudes agree
-to a median of **2.2 %** and Greenwich phases to **0.6°** across 349
-station/constituent comparisons:
+UTide reproduces NOAA’s **official published harmonic constants**. One year (2023) of hourly data at 39 NOAA stations vs accepted constants (~19-year record): median amplitude **2.2 %**, Greenwich phase **0.6°** (349 station/constituent pairs):
 
 ![UTide vs NOAA official harmonic constants](examples/noaa_validation.png)
 
-Reproduce with [`examples/noaa_validation.py`](examples/noaa_validation.py); the
-check also runs in the test suite (`tests/test_noaa_validation.py`).
+[`examples/noaa_validation.py`](examples/noaa_validation.py) · `tests/test_noaa_validation.py`.
 
-# Tidal datums
+---
 
-Alongside harmonic analysis, UTide can compute standard **empirical tidal
-datums** directly from a water-level series — mean high/low water (MHW/MLW),
-mean tide level (MTL), mean tidal range (MTR), and mean ebb/flood durations
-(ED/FD):
+## Tidal datums
 
 ```python
-from utide import tidal_characteristics, tidal_characteristics_many
+from utide import tidal_characteristics, tidal_characteristics_many, tidal_form_factor
 
-c = tidal_characteristics(t, h)  # one series -> MHW, MLW, MTL, MTR, ED, FD
-maps = tidal_characteristics_many(t, X)  # a field (n_times, n_series) -> arrays
+c = tidal_characteristics(t, h)       # MHW, MLW, MTL, MTR, ED, FD
+maps = tidal_characteristics_many(t, X)
+ff = tidal_form_factor(coef)              # (K1+O1)/(M2+S2) + class
 ```
 
-`tidal_form_factor(coef)` returns the `(K1+O1)/(M2+S2)` form factor and the
-diurnal/semidiurnal classification from a `solve` or `solve_many` result.
+Datum set follows DHI [tide_analytics](https://github.com/DHI/tide_analytics) (independent NumPy/SciPy implementation).
 
-This pairs naturally with `solve_many`: constituent maps _and_ datum maps over
-the same grid. The datum set follows DHI's
-[tide_analytics](https://github.com/DHI/tide_analytics); this is an independent
-NumPy/SciPy implementation.
+---
 
-# Examples
+## Examples
 
-- [`notebooks/real_station_example.ipynb`](notebooks/real_station_example.ipynb)
-  — the full workflow on a **real tide-gauge record** (the shipped
-  `can1998.dtf`): GPU harmonic analysis, prediction versus observations, and
-  tidal datums. Also available as a script,
-  [`examples/real_station.py`](examples/real_station.py).
-- [`notebooks/gpu_batch_real_example.ipynb`](notebooks/gpu_batch_real_example.ipynb)
-  — the batch use case on **39 real NOAA tide gauges**: constituents and tidal
-  classification everywhere from one `solve_many` call.
-- [`notebooks/gpu_batch_example.ipynb`](notebooks/gpu_batch_example.ipynb)
-  — the same over a **synthetic grid**, showing the speed-up scale to thousands
-  of cells.
+<a id="examples"></a>
 
-![Prediction vs observations (top) and tidal datums (bottom) for a real tide-gauge record](examples/real_station.png)
+### Real station + datums
 
-_UTide on a real one-year hourly record: the fitted tide predicts the
-observations (M2 ≈ 0.37 m dominant, 79% of variance explained), and the high/low
-waters give the datums (MHW, MLW, MTR)._
+![Prediction vs observations and tidal datums](examples/real_station.png)
 
-## Satellite altimetry
+[`examples/real_station.py`](examples/real_station.py) · [`notebooks/real_station_example.ipynb`](notebooks/real_station_example.ipynb)
 
-Along-track altimetry is the extreme case for the batched solver: a ground-track
-location is revisited only once per repeat cycle (~9.9 days for Sentinel-6a),
-so each point series carries ~75 irregularly spaced samples over 3.3 years and
-has a NaN pattern of its own — series cannot be grouped by gap pattern. The
-masked normal-equations path (`gappy="ne"`, enabled by default via `gappy="auto"`)
-keeps the whole field in one batched solve:
+### NOAA network batch
 
-![UTide harmonic analysis of Sentinel-6a / Jason-3n along-track altimetry over the Sunda Strait](examples/altimetry_utide_demo.png)
+![M2 amplitude and tidal form factor at 39 NOAA tide gauges](examples/noaa_tides.png)
 
-_One `solve_many` call fits 12 constituents at 373 along-track locations
-(Sentinel-6a + Jason-3n, 1 Hz, Dec 2022 – Mar 2026) in a fraction of a second on
-an RTX 4060. The signal is `sla_unfiltered + ocean_tide` — the main tide
-correction undone so the tide is back in the observable. The recovered M2 field
-traces the expected regional physics (~5 cm on the Java shelf, ~20 cm in the
-strait, 50+ cm on the Indian-Ocean shelf) and agrees with the FES-based DUACS
-tide model fitted the same way (M2 r = 0.976, rmsd 2.9 cm over 371 points).
-Reproduce with [`examples/altimetry_sunda.py`](examples/altimetry_sunda.py) —
-it downloads the data with the free `copernicusmarine` CLI and runs on CPU or
-GPU._
+One `solve_many` on 39 public-domain NOAA stations ([CO-OPS](https://tidesandcurrents.noaa.gov)). [`examples/gpu_batch_real.py`](examples/gpu_batch_real.py) · [`notebooks/gpu_batch_real_example.ipynb`](notebooks/gpu_batch_real_example.ipynb).
 
-## HF-radar surface currents
+Synthetic grid (M2 co-amplitude): ![M2 amplitude/phase on a synthetic grid](examples/m2_grid.png) — [`examples/gpu_batch_grid.py`](examples/gpu_batch_grid.py).
 
-Current fields add the vector dimension: one
-`solve_many(t, u, v, gappy="ne")` call fits every grid cell jointly and
-returns current-ellipse parameters (Lsmaj, Lsmin, theta, g) per constituent
-per cell, and `reconstruct_many` predicts the full u/v field from the batch
-result:
+### Satellite altimetry (Sunda Strait)
 
-![UTide 2-D tidal analysis of a WERA HF-radar surface-current field in the Sunda Strait](examples/wera_ellipses_demo.png)
+![Sentinel-6a / Jason-3n along-track altimetry](examples/altimetry_utide_demo.png)
 
-_The authors' WERA product: 6,566 grid cells x 9 constituents, 131 days of
-half-hourly data (Nov 2025 – Mar 2026) — 1.9 s on an RTX 4060 vs 8.7 s CPU.
-K1 is the dominant constituent in this record (Java-Sea diurnal regime); the
-harmonic fit explains up to 73% of the current variance at well-resolved
-cells. Reproduce with
-[`examples/hfradar_ellipses.py`](examples/hfradar_ellipses.py) on any
-total-current netCDF (`water_u`/`water_v` on time/lat/lon)._
+373 along-track locations, 12 constituents; M2 vs DUACS (r = 0.976, rmsd 2.9 cm). [`examples/altimetry_sunda.py`](examples/altimetry_sunda.py).
 
-## Geodetic-phase altimetry
+### HF-radar surface currents
 
-CryoSat-2's 369-day geodetic orbit never repeats: ground tracks drift ~15 km
-apart, covering the ocean densely while giving any fixed location only a few
-dozen irregular visits over years — no repeat-track structure to group by.
-One `solve_many(..., gappy="ne")` call fits 8 constituents at 212 0.25° cells
-(~95 irregular samples each over 3.3 years):
+![WERA HF-radar current ellipses](examples/wera_ellipses_demo.png)
 
-![UTide harmonic analysis of geodetic-phase CryoSat-2 altimetry over the Sunda Strait](examples/cryosat2_geodetic_demo.png)
+6,566 cells × 9 constituents — 1.9 s GPU vs 8.7 s CPU (RTX 4060). [`examples/hfradar_ellipses.py`](examples/hfradar_ellipses.py).
 
-_The fitted M2 field (median 30 cm) tracks the FES-based DUACS tide model
-where FES is reliable (r = 0.69, median |dA| = 3.6 cm) and quantifies its
-error where it is not: near the strait narrows the altimetry fit (1.06 m)
-sides with FES2014 (1.16 m) against TPXO9 (0.2 m). Reproduce with
-[`examples/geodetic_cryosat2.py`](examples/geodetic_cryosat2.py) — downloads
-the data with the free `copernicusmarine` CLI, runs on CPU or GPU._
+### Geodetic-phase CryoSat-2
 
-## A century of tide-gauge data
+![CryoSat-2 geodetic altimetry](examples/cryosat2_geodetic_demo.png)
 
-The single-record path: `solve(gpu=True)` on ONE long series. The harmonic-
-basis build dominates a long fit and its cost grows with record length, so the
-GPU advantage grows too — a 127-year hourly record (1.09M samples) fits in
-seconds:
+212 × 0.25° cells, irregular samples, `gappy="ne"`. [`examples/geodetic_cryosat2.py`](examples/geodetic_cryosat2.py).
 
-![UTide single-series GPU fit of 127 years of hourly tide-gauge data from San Francisco](examples/sanfrancisco_century_demo.png)
+### Century tide gauge (San Francisco)
 
-_NOAA CO-OPS station 9414290, 1,085,397 hourly samples (1900–2026), 18
-constituents from the annual SA down to 2N2 — 3.8 s on an RTX 4060 vs
-~106 s CPU. The fitted MSL trend (1.96 mm/yr) matches NOAA's published
-1.94 mm/yr, M2 (56 cm) matches the known value, and `method="robust"`
-(GPU IRLS) holds the solution through the March 2011 tsunami. Reproduce with
-[`examples/sanfrancisco_century.py`](examples/sanfrancisco_century.py) —
-downloads the data from the public CO-OPS API, runs on CPU or GPU._
+![127-year San Francisco hourly fit](examples/sanfrancisco_century_demo.png)
 
-## Atmospheric tides from ERA5
+1,085,397 samples — 3.8 s GPU vs ~106 s CPU; MSL trend 1.96 mm/yr vs NOAA 1.94. [`examples/sanfrancisco_century.py`](examples/sanfrancisco_century.py).
 
-UTide is not just for oceans: one `solve_many` call fits the solar thermal
-tides (S1, S2) of hourly ERA5 surface pressure at 651 atmospheric grid cells
-over Indonesia — the land-sea heating contrast shows up directly in S1:
+### Atmospheric tides (ERA5)
 
-![UTide atmospheric-tide analysis of ERA5 surface pressure over Indonesia](examples/era5_atm_tides_demo.png)
+![ERA5 S1/S2 over Indonesia](examples/era5_atm_tides_demo.png)
 
-_Fitted S1 (median ~1.0 hPa) and S2 (~1.3 hPa) match the classical
-meteorological values. Reproduce with
-[`examples/era5_atm_tides.py`](examples/era5_atm_tides.py) on ERA5 monthly
-netCDFs from the Copernicus Climate Data Store._
+[`examples/era5_atm_tides.py`](examples/era5_atm_tides.py).
 
-## A whole gauge network in one call
+### CO-OPS network gaps
 
-Fifty-six NOAA CO-OPS water-level stations — every one with its own
-deployment history and NaN gap pattern — fitted together in a single
-`solve_many(..., gappy="ne")` call:
+![NOAA CO-OPS station network](examples/coops_network_demo.png)
 
-![UTide tidal analysis of the NOAA CO-OPS station network](examples/coops_network_demo.png)
+56 stations, per-station NaN patterns, one `solve_many(..., gappy="ne")`. [`examples/coops_network.py`](examples/coops_network.py).
 
-_2019–2021 hourly heights, 10 constituents. The largest M2 amplitudes land
-exactly where they should: Newfoundland and the Bay of Fundy (up to
-2.7 m). Reproduce with
-[`examples/coops_network.py`](examples/coops_network.py)._
+### Hold-out prediction skill
 
-## Hold-out prediction skill
+![San Francisco hold-out skill](examples/sf_prediction_skill_demo.png)
 
-`solve` analyses, `reconstruct` predicts. Train on 1900–2015 of the San
-Francisco record, predict the fully withheld 2016–2026 decade:
+Train 1900–2015, predict 2016–2026: **R² = 0.971, RMSE = 9.4 cm**. [`examples/sf_prediction_skill.py`](examples/sf_prediction_skill.py).
 
-![Hold-out tide prediction skill for San Francisco](examples/sf_prediction_skill_demo.png)
+---
 
-_88,560 never-seen samples predicted in 0.2 s: **R² = 0.971, RMSE = 9.4 cm**
-against a 1-m tidal range. Reproduce with
-[`examples/sf_prediction_skill.py`](examples/sf_prediction_skill.py)._
+## Author / Maintainer
+
+**Dhava Gautama** — Meteorologist / PMG Ahli Pertama, Stasiun Meteorologi Kelas I Maritim Merak, BMKG, Indonesia.
+
+- Web: [https://dhava.my.id](https://dhava.my.id)
+- GitHub: [@dhava-gautama](https://github.com/dhava-gautama)
+
+Creator and maintainer of the **utide-gpu** backend (CuPy path, batched `solve_many` / `reconstruct_many`, MATLAB/t_tide parity surfaces, and tidal-datum analytics).
+
+---
+
+## Attribution
+
+This project builds on:
+
+- **Wesley Bowman** — [wesleybowman/UTide](https://github.com/wesleybowman/UTide) (Python UTide)
+- **Daniel L. Codiga** — MATLAB UTide (2011)
+- **Rich Pawlowicz et al.** — t_tide (2002)
+- **DHI** — [tide_analytics](https://github.com/DHI/tide_analytics) (datum definitions inspiration)
+
+See [Citation](#citation) for BibTeX.
+
+---
+
+## Citation
+
+<a id="citation"></a>
+
+If you use utide-gpu, please cite this package and the upstream methods as appropriate. Machine-readable metadata: [`CITATION.cff`](CITATION.cff).
+
+```bibtex
+@software{utide_gpu,
+  author = {Gautama, Dhava},
+  title  = {utide-gpu: GPU-accelerated tidal harmonic analysis},
+  year   = {2026},
+  url    = {https://github.com/dhava-gautama/utide-gpu}
+}
+```
+
+```bibtex
+@techreport{Codiga2011,
+  author      = {Codiga, Daniel L.},
+  title       = {Unified Tidal Analysis and Prediction Using the
+                 {UTide} Matlab Functions},
+  institution = {Graduate School of Oceanography,
+                 University of Rhode Island},
+  number      = {2011-01},
+  year        = {2011},
+  address     = {Narragansett, RI},
+  pages       = {59}
+}
+```
+
+```bibtex
+@article{Pawlowicz2002,
+  author  = {Pawlowicz, Rich and Beardsley, Bob and Lentz, Steve},
+  title   = {Classical tidal harmonic analysis including error
+             estimates in {MATLAB} using {T\_TIDE}},
+  journal = {Computers \& Geosciences},
+  volume  = {28},
+  number  = {8},
+  pages   = {929--937},
+  year    = {2002},
+  doi     = {10.1016/S0098-3004(02)00013-4}
+}
+```

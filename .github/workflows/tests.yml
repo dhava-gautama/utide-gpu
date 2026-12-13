@@ -33,6 +33,29 @@ jobs:
         # GPU tests auto-skip when CuPy is not present (no GPU on CI runners).
         run: pytest -rxs tests
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install (CPU-only)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy pandas
+          python -m pip install -e . --no-deps
+
+      - name: Verify README snippets and local links
+        # Compiles/imports fenced ```python``` blocks; checks local Markdown
+        # targets exist. Missing examples/*.png soft-fail (WSL figures).
+        # External URL HEAD checks soft-fail / skip when flaky.
+        run: python tests/check_docs.py
+
   build:
     runs-on: ubuntu-latest
     steps:
