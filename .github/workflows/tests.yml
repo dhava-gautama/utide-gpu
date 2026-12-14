@@ -31,7 +31,8 @@ jobs:
 
       - name: Run tests
         # GPU tests auto-skip when CuPy is not present (no GPU on CI runners).
-        run: pytest -rxs tests
+        # README fence execution lives in the docs job (needs matplotlib/pyyaml).
+        run: pytest -rxs tests --ignore=tests/test_docs_readme.py
 
   docs:
     runs-on: ubuntu-latest
