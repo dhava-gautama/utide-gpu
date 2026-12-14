@@ -219,7 +219,7 @@ def main():
         f"B | per-bin M2: fit vs FES model\nr={r:.3f}, median |dA|={med:.1f} cm",
         fontsize=10,
     )
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}")
 
 

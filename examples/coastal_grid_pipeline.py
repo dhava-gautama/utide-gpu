@@ -176,7 +176,7 @@ def main(argv=None):
     fig.suptitle(
         f"coastal grid pipeline: solve_many → reconstruct_many → datums ({ny}×{nx})",
     )
-    fig.savefig(out_png, dpi=120)
+    fig.savefig(out_png, dpi=150)
     plt.close(fig)
     print(f"saved figure -> {out_png}")
 

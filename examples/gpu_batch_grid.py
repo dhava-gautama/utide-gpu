@@ -141,7 +141,7 @@ try:
     fig.colorbar(im1, ax=ax[1])
     fig.suptitle(f"Tidal constituents over a {ny}x{nx} grid via solve_many")
     fig.tight_layout()
-    fig.savefig("m2_grid.png", dpi=90)
+    fig.savefig("m2_grid.png", dpi=150)
     print("saved figure -> m2_grid.png")
 except ImportError:
     print("(matplotlib not installed; skipping plot)")

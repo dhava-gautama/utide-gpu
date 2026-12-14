@@ -305,7 +305,7 @@ def main():
     )
     axD.legend(fontsize=7, loc="upper right")
 
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}")
 
 

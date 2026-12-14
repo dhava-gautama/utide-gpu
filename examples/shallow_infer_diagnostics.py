@@ -148,7 +148,7 @@ def main(argv=None):
     axes[3].legend(loc="upper right")
     axes[3].set_title("Welch PSD")
 
-    fig.savefig(out_png, dpi=120)
+    fig.savefig(out_png, dpi=150)
     plt.close(fig)
     print(f"saved figure -> {out_png}")
 

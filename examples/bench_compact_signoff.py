@@ -19,15 +19,15 @@ LAT = 45.0
 NT = 8760
 N_WARM = 1
 N_REP = 5
-KW = dict(
-    lat=LAT,
-    constit=CONSTIT,
-    trend=True,
-    nodal=True,
-    epoch=EPOCH,
-    conf_int="none",
-    verbose=False,
-)
+KW = {
+    "lat": LAT,
+    "constit": CONSTIT,
+    "trend": True,
+    "nodal": True,
+    "epoch": EPOCH,
+    "conf_int": "none",
+    "verbose": False,
+}
 
 
 def synth(nt, S, seed=7):

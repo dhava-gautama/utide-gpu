@@ -231,7 +231,7 @@ def main():
         fontsize=10,
     )
     axB.legend(fontsize=8)
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}", flush=True)
 
 

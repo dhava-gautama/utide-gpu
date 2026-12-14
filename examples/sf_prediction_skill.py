@@ -184,7 +184,7 @@ def main():
         f"train 1900-{args.train_end-1}, predict {args.train_end}-2026",
         fontsize=13,
     )
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}")
 
 

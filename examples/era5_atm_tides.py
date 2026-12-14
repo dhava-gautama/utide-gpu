@@ -145,7 +145,7 @@ def main():
             f"{int(fi.sum())} cells, one solve_many call",
             fontsize=10,
         )
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}")
 
 

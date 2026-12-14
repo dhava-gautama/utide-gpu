@@ -167,7 +167,7 @@ def main(argv=None):
     table.scale(1.1, 1.4)
     axes[1].set_title("timing + amplitude delta")
 
-    fig.savefig(out_png, dpi=120)
+    fig.savefig(out_png, dpi=150)
     plt.close(fig)
     print(f"saved figure -> {out_png}")
 

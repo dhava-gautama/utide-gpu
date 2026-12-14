@@ -131,7 +131,7 @@ try:
         f"({per*nstn/gpu_t:.0f}x faster than looping)",
     )
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "noaa_tides.png"), dpi=95)
+    fig.savefig(os.path.join(HERE, "noaa_tides.png"), dpi=150)
     print("\nsaved figure -> examples/noaa_tides.png")
 except ImportError:
     print("(matplotlib not installed; skipping plot)")

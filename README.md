@@ -7,14 +7,20 @@
 
 **GPU-accelerated, production-ready supersets of [Python UTide](https://github.com/wesleybowman/UTide), [MATLAB UTide](http://www.po.gso.uri.edu/~codiga/utide/utide.htm), and [t_tide](https://www.eoas.ubc.ca/~rich/#T_Tide)** — same harmonic analysis core, plus batched solvers, optional CuPy, and public parity APIs (`infer`, `shallow`, `MC_n`, `predict_constants`, `to_text`, datums).
 
+[Feature comparison](#feature-comparison) · [Migration](#migration-quick-reference) · [Installation](#installation) · [Quick start](#quick-start) · [Four new workflows](#four-new-workflows) · [GPU notes](#gpu-notes) · [Benchmarks](#benchmarks) · [Validation](#validation) · [Tidal datums](#tidal-datums) · [Examples](#examples) · [Citation](#citation)
+
 ```python
+import numpy as np
 from utide import solve, solve_many, reconstruct, reconstruct_many
 
-coef = solve(t, h, lat=45.0, conf_int="linear", gpu=True)
-tide = reconstruct(t, coef, min_SNR=2)
+t = np.arange(24 * 30) / 24.0
+h = 0.5 * np.cos(2 * np.pi * t / 0.5175)
+X = np.column_stack([h, 0.9 * h])
 
-out = solve_many(t, X, lat=45.0, gpu=True)  # X: (n_times, n_series)
-pred = reconstruct_many(t, out, min_SNR=2)
+coef = solve(t, h, lat=45.0, conf_int="linear", gpu=False, verbose=False)
+tide = reconstruct(t, coef, min_SNR=2)
+out = solve_many(t, X, lat=45.0, gpu=False, verbose=False)
+pred = reconstruct_many(t, out, min_SNR=2, gpu=False)
 ```
 
 CI tests **Python 3.11–3.13** (CPU). Package requires **Python ≥ 3.10**. CuPy is optional.
@@ -57,28 +63,38 @@ Verified against `utide/__init__.py` and public docstrings (`min_SNR`, not `min_
 | `Nodsat` / `Gwch`             | `nodal=` · `phase=`                                   |
 | `PreFilt` / `White` / `Trend` | `prefilt=` · `white=` · `trend=`                      |
 | `RunTimeDisp` / `output`      | `verbose=` · `summary(coef)` · `to_text(coef)`        |
-| `MinSNR` / `MinPE`            | `min_SNR=` / `min_PE=` on reconstruct\*               |
-| Diagnostic figures            | `from utide.plot_diagnostics import plot_diagnostics` |
+| `MinSNR` / `MinPE`            | `min_SNR=` / `min_PE=` on reconstruct                 |
+| Diagnostic figures\*          | `from utide.plot_diagnostics import plot_diagnostics` |
 
 \*Not exported from `import utide` at top level — import the submodule.
 
 ```python
+import numpy as np
 from utide import solve, reconstruct, summary, to_text, predict_constants
 from utide.plot_diagnostics import plot_diagnostics
 
-coef = solve(t, h, lat=30.0, conf_int="MC", MC_n=200, shallow=("M4", "M6"))
+t = np.arange(24 * 60) / 24.0
+h = np.sin(2 * np.pi * t / 0.5175)
+coef = solve(
+    t,
+    h,
+    lat=30.0,
+    epoch="2000-01-01",
+    shallow=("M4", "M6"),
+    conf_int="none",
+    verbose=False,
+    gpu=False,
+)
 print(summary(coef, print=False))
 to_text(coef, path="coef_report.txt")
 tide = reconstruct(t, coef, min_SNR=2, min_PE=0)
-pred = predict_constants(t, coef)  # or minimal {name, A, g} + lat=
+pred = predict_constants(t, coef)
 fig = plot_diagnostics(t, h, coef=coef)
 ```
 
 ---
 
 ## Installation
-
-<a id="installation"></a>
 
 ```shell
 pip install git+https://github.com/dhava-gautama/utide-gpu.git
@@ -94,25 +110,24 @@ Upstream CPU-only package (no GPU / `solve_many`): `pip install utide` or `conda
 
 ## Quick start
 
-<a id="quick-start"></a>
-
 ```python
+import numpy as np
 from utide import solve, reconstruct, solve_many, make_infer_config
 
-coef = solve(
-    t,
-    h,
-    lat=45.0,
-    method="ols",
-    conf_int="linear",
-    nodal=True,
-    trend=True,
-    Rayleigh_min=1.0,
-)
+t = np.arange(24 * 30) / 24.0
+h = 0.5 * np.cos(2 * np.pi * t / 0.5175)
+X = np.column_stack([h, 0.9 * h])
+coef = solve(t, h, lat=45.0, conf_int="linear", gpu=False, verbose=False)
 tide = reconstruct(t, coef, min_SNR=2)
 
-infer = make_infer_config(preset="coastal_major")
-batch = solve_many(t, X, lat=45.0, infer=infer, conf_int="linear", gpu=True)
+infer = make_infer_config(preset="ttide_demo")  # P1←K1, K2←S2
+# or t_tide-style rows: (inferred, reference, amp_ratio, phase_lag_deg)
+infer = make_infer_config(
+    table=[("P1", "K1", 0.33093, -7.07), ("K2", "S2", 0.27215, -22.40)],
+)
+batch = solve_many(
+    t, X, lat=45.0, infer=infer, conf_int="none", gpu=False, verbose=False
+)
 ```
 
 More notebooks: upstream [UTide notebooks](https://nbviewer.jupyter.org/github/wesleybowman/UTide/tree/master/notebooks/) and this repo’s `notebooks/`.
@@ -121,9 +136,7 @@ More notebooks: upstream [UTide notebooks](https://nbviewer.jupyter.org/github/w
 
 ## Four new workflows
 
-<a id="four-new-workflows"></a>
-
-Copy-pasteable cores from the scripts under [`examples/`](examples/). PNGs are written next to each script (`--out`); figures below may be empty until a WSL GPU/CPU sign-off regenerates them.
+Copy-pasteable cores from the scripts under [`examples/`](examples/). PNGs are written next to each script (`--out`).
 
 | #   | Workflow                                     | Script                                                                  | Figure                                                                    |
 | --- | -------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -141,8 +154,12 @@ PYTHONPATH=. python examples/shallow_infer_diagnostics.py --out examples/shallow
 ```
 
 ```python
+import numpy as np
 from utide import make_infer_config, reconstruct, solve, summary, to_text
+from utide.plot_diagnostics import plot_diagnostics
 
+t = np.arange(24 * 60) / 24.0
+h = 0.6 * np.cos(2 * np.pi * t / 0.5175) + 0.2 * np.cos(2 * np.pi * t)
 infer = make_infer_config(preset="ttide_demo")  # P1←K1, K2←S2
 coef = solve(
     t,
@@ -152,15 +169,13 @@ coef = solve(
     shallow=["M4", "MS4", "M6"],
     infer=infer,
     epoch="2000-01-01",
-    method="ols",
     conf_int="linear",
-    trend=True,
-    nodal=True,
     verbose=False,
 )
 tide = reconstruct(t, coef, epoch="2000-01-01", min_SNR=2, verbose=False)
 print(summary(coef, print=False))
 to_text(coef, path="coef_report.txt")
+fig = plot_diagnostics(t, h, coef=coef)
 ```
 
 ![Shallow + infer diagnostics](examples/shallow_infer_diagnostics.png)
@@ -174,8 +189,10 @@ PYTHONPATH=. python examples/predict_constants_xtide.py --out examples/predict_c
 ```
 
 ```python
+import numpy as np
 from utide import astron, predict_constants, vuf
 
+t = np.arange(24 * 14) / 24.0
 CONST = {
     "name": ["M2", "S2", "N2", "K1", "O1", "P1", "K2", "Q1"],
     "A": [0.58, 0.14, 0.12, 0.37, 0.23, 0.12, 0.04, 0.04],
@@ -183,7 +200,7 @@ CONST = {
     "mean": 0.0,
 }
 astro, ader = astron(2451544.5)  # JD ≈ 2000-01-01
-nodal = vuf(t, CONST["name"], lat=37.8, tref=t.mean(), nodal=True)
+nodal = vuf(t, CONST["name"], lat=37.8, tref=float(t.mean()), nodal=True)
 tide = predict_constants(
     t,
     CONST,
@@ -208,19 +225,19 @@ PYTHONPATH=. python examples/mc_precision_tradeoff.py --out examples/mc_precisio
 ```
 
 ```python
+import numpy as np
 from utide import solve
 
+t = np.arange(24 * 30) / 24.0
+h = 0.5 * np.cos(2 * np.pi * t / 0.5175)
 coef = solve(
     t,
     h,
     lat=45.0,
     constit=["M2", "S2", "N2", "K1", "O1"],
     epoch="2000-01-01",
-    method="ols",
     conf_int="MC",
     MC_n=40,
-    trend=True,
-    nodal=True,
     verbose=False,
     gpu=False,
 )
@@ -238,6 +255,7 @@ PYTHONPATH=. python examples/coastal_grid_pipeline.py --out examples/coastal_gri
 ```
 
 ```python
+import numpy as np
 from utide import (
     reconstruct_many,
     solve_many,
@@ -245,16 +263,15 @@ from utide import (
     tidal_form_factor,
 )
 
+t = np.arange(24 * 60) / 24.0
+X = 0.5 * np.cos(2 * np.pi * t[:, None] / 0.5175) * np.linspace(0.8, 1.2, 4)
 coef = solve_many(
     t,
     X,
     lat=42.0,
     constit=["M2", "S2", "N2", "K1", "O1"],
     epoch="2000-01-01",
-    method="ols",
     conf_int="none",
-    trend=True,
-    nodal=True,
     verbose=False,
     gpu=False,
 )
@@ -271,11 +288,13 @@ More real-data walkthroughs: [Examples](#examples) (`real_station.py`, `coops_ne
 
 ## GPU notes
 
-<a id="gpu-notes"></a>
-
 ```python
+import numpy as np
 from utide import solve, solve_many, reconstruct, reconstruct_many
 
+t = np.arange(24 * 30) / 24.0
+h = 0.5 * np.cos(2 * np.pi * t / 0.5175)
+X = np.column_stack([h, 0.9 * h])
 coef = solve(t, h, lat=45, method="ols", conf_int="linear", gpu=True)
 out = solve_many(t, X, lat=45, gpu=True, gpu_precision="single")
 h_hat = reconstruct_many(t, out, gpu=True, min_SNR=2)
@@ -293,13 +312,11 @@ Requires a working CUDA device and matching CuPy wheel.
 
 ## Benchmarks
 
-<a id="benchmarks"></a>
-
 ![Benchmark: solve() time vs record length, and solve_many time vs number of series](examples/benchmark_scaling.png)
 
 _Synthetic benchmark on an RTX 4060 (WSL2). Left: single-series `solve()` — GPU advantage rises from ~1× at 1 year to **46× at 126 years** (150 s CPU vs 3.2 s GPU). Right: batched `solve_many` on 1-year hourly records — FP32 **~0.89 s for 10,000 series** (compact sign-off). Reproduce: [`examples/benchmark_scaling.py`](examples/benchmark_scaling.py)._
 
-**Compact latency (p50 / p95 / p99)** — hardware: **NVIDIA RTX 4060 / WSL2** vs **CPU**; 1y hourly (`nt=8760`), 8 constits (M2…Q1), `conf_int=none`, `trend=True`, `nodal=True`, lat=45; 1 warmup + 5 reps with CUDA sync. Reproduce: [`gpu_work/bench_compact_signoff.py`](gpu_work/bench_compact_signoff.py).
+**Compact latency (p50 / p95 / p99)** — hardware: **NVIDIA RTX 4060 / WSL2** vs **CPU**; 1y hourly (`nt=8760`), 8 constits (M2…Q1), `conf_int=none`, `trend=True`, `nodal=True`, lat=45; 1 warmup + 5 reps with CUDA sync. Reproduce: [`examples/bench_compact_signoff.py`](examples/bench_compact_signoff.py).
 
 | Workload                               | Backend       | p50     | p95     | p99     | Notes                          |
 | -------------------------------------- | ------------- | ------- | ------- | ------- | ------------------------------ |
@@ -326,11 +343,23 @@ UTide reproduces NOAA’s **official published harmonic constants**. One year (2
 ## Tidal datums
 
 ```python
-from utide import tidal_characteristics, tidal_characteristics_many, tidal_form_factor
+import numpy as np
+from utide import (
+    solve,
+    tidal_characteristics,
+    tidal_characteristics_many,
+    tidal_form_factor,
+)
+
+t = np.arange(24 * 30) / 24.0
+h = 0.5 * np.sin(2 * np.pi * t / 0.5175)
+X = np.column_stack([h, 0.8 * h])
+coef = solve(t, h, lat=45.0, constit=["M2", "S2", "K1", "O1"], verbose=False)
 
 c = tidal_characteristics(t, h)  # MHW, MLW, MTL, MTR, ED, FD
 maps = tidal_characteristics_many(t, X)
-ff = tidal_form_factor(coef)  # (K1+O1)/(M2+S2) + class
+F = tidal_form_factor(coef)  # (K1+O1)/(M2+S2)
+F, regime = tidal_form_factor(coef, classify=True)
 ```
 
 Datum set follows DHI [tide_analytics](https://github.com/DHI/tide_analytics) (independent NumPy/SciPy implementation).
@@ -338,8 +367,6 @@ Datum set follows DHI [tide_analytics](https://github.com/DHI/tide_analytics) (i
 ---
 
 ## Examples
-
-<a id="examples"></a>
 
 ### Real station + datums
 
@@ -424,8 +451,6 @@ See [Citation](#citation) for BibTeX.
 ---
 
 ## Citation
-
-<a id="citation"></a>
 
 If you use utide-gpu, please cite this package and the upstream methods as appropriate. Machine-readable metadata: [`CITATION.cff`](CITATION.cff).
 

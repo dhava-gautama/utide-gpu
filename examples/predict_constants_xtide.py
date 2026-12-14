@@ -86,7 +86,7 @@ def main(argv=None):
     ax.set_title(
         f"predict_constants from published-like A/g (lat={LAT}°N; no observational solve)",
     )
-    fig.savefig(out_png, dpi=120)
+    fig.savefig(out_png, dpi=150)
     plt.close(fig)
     print(f"saved figure -> {out_png}")
     print(f"prediction range: {h.min():.3f} .. {h.max():.3f} m")

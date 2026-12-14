@@ -283,7 +283,7 @@ def main():
     )
     axD.legend(fontsize=7)
     fig.suptitle("UTide on real satellite altimetry — Sunda Strait", fontsize=13)
-    fig.savefig(args.out, dpi=130, bbox_inches="tight")
+    fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"[figure] wrote {args.out}")
 
 

@@ -87,7 +87,7 @@ try:
     ax[1].set_ylabel("sea level (m)")
     ax[1].legend()
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "real_station.png"), dpi=90)
+    fig.savefig(os.path.join(HERE, "real_station.png"), dpi=150)
     print("\nsaved figure -> examples/real_station.png")
 except ImportError:
     print("(matplotlib not installed; skipping plot)")

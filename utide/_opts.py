@@ -27,6 +27,12 @@ def validate_shallow(shallow):
 def validate_infer(infer, is_2D):
     if infer is None or infer == "none":
         return None
+    # Docstring / public API accept a plain dict or Bunch; normalize to Bunch
+    # so attribute access (infer.inferred_names) works everywhere downstream.
+    from .utilities import Bunch
+
+    if isinstance(infer, dict) and not isinstance(infer, Bunch):
+        infer = Bunch(infer)
     required_keys = {"inferred_names", "reference_names", "amp_ratios", "phase_offsets"}
     keys = set(infer.keys())
     if keys < required_keys:

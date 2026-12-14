@@ -96,7 +96,7 @@ try:
     ax[1].set_title("Greenwich phase (amp > 5 cm)")
     fig.suptitle("UTide (1 yr, 2023) vs NOAA official harmonic constants — 39 stations")
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "noaa_validation.png"), dpi=95)
+    fig.savefig(os.path.join(HERE, "noaa_validation.png"), dpi=150)
     print("\nsaved figure -> examples/noaa_validation.png")
 except ImportError:
     print("(matplotlib not installed; skipping plot)")
